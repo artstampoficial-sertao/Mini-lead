@@ -24,7 +24,14 @@ if [[ -d "$sdk" ]]; then
   actual="$(git -C "$sdk" rev-parse HEAD 2>/dev/null || true)"
   printf 'SDK checkout commit: %s\n' "${actual:-unavailable}"
   [[ "$actual" == "$expected" ]] || fail=1
-  if [[ -n "$(git -C "$sdk" status --porcelain 2>/dev/null)" ]]; then
+  root="$(git -C "$sdk" rev-parse --show-toplevel 2>/dev/null || true)"
+  sdk_abs="$(cd -- "$sdk" && pwd -P)"
+  if [[ -z "$root" || "$(cd -- "$root" && pwd -P)" != "$sdk_abs" ]]; then
+    echo 'SDK directory is not the checkout root'; fail=1
+  fi
+  if ! status="$(git -C "$sdk" status --porcelain --untracked-files=all 2>/dev/null)"; then
+    echo 'Cannot verify SDK checkout status'; fail=1
+  elif [[ -n "$status" ]]; then
     echo 'SDK checkout is dirty'; fail=1
   fi
 else
