@@ -1,0 +1,12 @@
+firmware/src/fmini_app.c:1253:9: warning: add explicit braces to avoid dangling else [-Wdangling-else]
+        else if (i >= 4u && i < 7u)
+        ^
+3 warnings generated.
+size: 402 main-loop functions built for size (508 not in this build; 120 reached from an interrupt kept -Os)
+  ok    .ram_text: 940 insns, no calls
+  ok    .c1_text: 50 insns, only its job called
+  ok    image 421960 B; RAM .data+.bss 69528 B of 73728; pool 351800 B of 368640
+  ok    register access: hal/ only (src/, engines/src/, loader/ clean)
+app      /tmp/claude-0/-home-claude/2d66bcd1-5e77-5bb9-914b-62736a6ab0ae/scratchpad/base/build/fmini-1-smk37-2.6.8.bin  421960 B
+loader   /tmp/claude-0/-home-claude/2d66bcd1-5e77-5bb9-914b-62736a6ab0ae/scratchpad/base/build/loader/ota.bin  7217 B
+package  /tmp/claude-0/-home-claude/2d66bcd1-5e77-5bb9-914b-62736a6ab0ae/scratchpad/base/build/fmini-1-smk37-2.6.8.fwsc  651333 B, identity SMK-37 Pro_900, board smk37
