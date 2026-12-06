@@ -1,0 +1,24 @@
+=== base
+smk pkg: identity SMK-37 Pro_900, 20 blocks, CRCs ok                            ok
+smk pkg: flash.bin 0x9d000 B (stock PRCT 0x9D000)                               ok
+smk pkg: app.bin, cfg_tool.bin first                                            ok
+smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR)    ok
+smk pkg: head present (never written by the loader, checked against the device) ok
+smk package test passed
+=== neon
+smk pkg: identity SMK-37 Pro_900, 20 blocks, CRCs ok                            ok
+smk pkg: flash.bin 0x9d000 B (stock PRCT 0x9D000)                               ok
+smk pkg: app.bin, cfg_tool.bin first                                            ok
+smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR)    ok
+smk pkg: head present (never written by the loader, checked against the device) ok
+smk package test passed
+=== ota_test base
+another board's size (0x93000): -15, no commit, no erase ok
+host gone -> no commit, area clean                   ok
+no 'success' -> -13, no commit, area clean           ok
+ota test passed
+=== ota_test neon
+another board's size (0x93000): -15, no commit, no erase ok
+host gone -> no commit, area clean                   ok
+no 'success' -> -13, no commit, area clean           ok
+ota test passed

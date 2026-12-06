@@ -1,0 +1,3 @@
+afc9597b9a5e50ea550e0dca79bfbceab7c27f8d45c845a4a6614be328291347  build/fmini-1-smk37-2.6.8.bin
+9dfd90cdd3d72e410866fd506e5098b608772bd20ca1ff7aa07466fc99a92d3d  build/loader/ota.bin
+d3d36c855c0cba20cbb872450f8edaeadaf1b4f907900c62cf98ec43ecc3323d  build/fmini-1-smk37-2.6.8.fwsc
