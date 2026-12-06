@@ -1,0 +1,660 @@
+Binary files neon/assets/fmini-splash.png and v2/assets/fmini-splash.png differ
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' neon/firmware/src/core.h v2/firmware/src/core.h
+--- a/firmware/src/core.h	2026-12-06 19:01:43.690199255 -0300
++++ b/firmware/src/core.h	2026-12-06 19:16:26.766155322 -0300
+@@ -20,8 +20,8 @@
+  * One number for the FM-1 and the SMK-37 builds: one release carries the four packages. */
+ #define FMINI_VER_MAJ 2u
+ #define FMINI_VER_MIN 6u
+-#define FMINI_VER_PATCH 8u
+-#define FMINI_VERSION "v2.6.8"
++#define FMINI_VER_PATCH 9u
++#define FMINI_VERSION "v2.6.9"
+ extern volatile uint8_t fm_vel_sens;   /* seq.c: the preset's VELOCITY SENS. (2.5.5): 0 OFF, the sound at 127 whatever the
+                                          * velocity (MIDI OUT keeps it); 1 ON, the velocity is the loudness (FMini-1) */
+ extern volatile uint8_t fm_bend_mode;   /* seq.c: the PITCH BEND range of the preset, 0 +-2, 1 +-12, 2 +2 -12, 3 +2 -24 (FMini-1) */
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' neon/firmware/src/fmini_app.c v2/firmware/src/fmini_app.c
+--- a/firmware/src/fmini_app.c	2026-12-06 19:01:43.690623335 -0300
++++ b/firmware/src/fmini_app.c	2026-12-06 19:16:13.799957744 -0300
+@@ -19,14 +19,14 @@
+  * Included by felucca.c before main.c. */
+ #if FELUCCA_FMINI_ONLY
+ #define FA_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
+-#define FA_OR FA_RGB(0xE0, 0x75, 0x2B)                   /* orange: values, curves, the active tab */
+-#define FA_CR FA_RGB(0xEC, 0xE4, 0xD0)                   /* cream: labels */
+-#define FA_MU FA_RGB(0x9A, 0x8F, 0x7E)                   /* muted */
+-#define FA_RED FA_RGB(0xD6, 0x38, 0x2B)
+-#define FA_BLUE FA_RGB(0x2F, 0x7F, 0xE0)
+-#define FA_BOX FA_RGB(0x0F, 0x0E, 0x0D)
+-#define FA_LINE FA_RGB(0x3A, 0x35, 0x30)
+-#define FA_RULE FA_RGB(0x4A, 0x44, 0x3D)
++#define FA_OR FA_RGB(0xA8, 0x55, 0xF7)                   /* orange: values, curves, the active tab */
++#define FA_CR FA_RGB(0xF0, 0xE8, 0xFC)                   /* cream: labels */
++#define FA_MU FA_RGB(0x9C, 0x8F, 0xB8)                   /* muted */
++#define FA_RED FA_RGB(0xD9, 0x4C, 0xFF)
++#define FA_BLUE FA_RGB(0xC0, 0x84, 0xFC)
++#define FA_BOX FA_RGB(0x0A, 0x06, 0x12)
++#define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
++#define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
+ #define FA_NPAGE 7u
+ 
+ static uint8_t fa_page;                                  /* 0..6 */
+@@ -66,9 +66,9 @@
+              bl = ((a & 31u) * (256u - t) + (b & 31u) * t) >> 8;
+     return (uint16_t)(r << 11 | g << 5 | bl);
+ }
+-static uint16_t fa_bg(int32_t y)                         /* the panel's vertical gradient #24211e -> #141211 */
++static uint16_t fa_bg(int32_t y)                         /* the panel's vertical gradient #140a24 -> #08030f (Mini Lead Neon Violet) */
+ {
+-    return fa_mix(FA_RGB(0x24, 0x21, 0x1E), FA_RGB(0x14, 0x12, 0x11), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
++    return fa_mix(FA_RGB(0x14, 0x0A, 0x24), FA_RGB(0x08, 0x03, 0x0F), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
+ }
+ static const uint16_t FA_SILVER[5] = {FA_RGB(0xF4, 0xF4, 0xF2), FA_RGB(0x8D, 0x8D, 0x8B), FA_RGB(0xE2, 0xE2, 0xDF),
+                                       FA_RGB(0x6E, 0x6E, 0x6C), FA_RGB(0xCF, 0xCF, 0xCC)};
+@@ -103,37 +103,18 @@
+     return (uint32_t)a & 1023u;
+ }
+ 
+-/* the knob, baked once: shadow, the fluted skirt, the plate, the black ring, the brushed silver cap */
++/* the knob body, baked once: a filled dark disc (flat, a thin rim), transparent outside */
+ static void fa_bake_knob(void)
+ {
+     int32_t x, y;
+     for (y = 0; y < 38; y++)
+         for (x = 0; x < 38; x++) {
+-            int32_t dx = 2 * x + 1 - 38, dy = 2 * y + 1 - 38, r2 = dx * dx + dy * dy, sh2 = dx * dx + (dy - 2) * (dy - 2);
+-            uint32_t ang = fa_ang(dx, dy), ph = (ang * 12u) & 1023u;
+-            int32_t wob = (int32_t)(ph < 512u ? ph : 1023u - ph) * 3 / 512 - 1;   /* the 12 flutes: -1 .. +2 half pixels */
+-            int32_t rs = 33 + wob;                                                 /* the skirt, in half pixels */
++            int32_t dx = 2 * x + 1 - 38, dy = 2 * y + 1 - 38, r2 = dx * dx + dy * dy;
+             uint16_t c = 0;
+-            if (sh2 <= (rs + 2) * (rs + 2))
+-                c = FA_RGB(0x0B, 0x0A, 0x09);                                      /* the shadow */
+-            if (r2 <= rs * rs) {
+-                int32_t hx = dx + 7, hy = dy + 13, d2 = hx * hx + hy * hy;          /* the highlight, up and left */
+-                uint32_t t = (uint32_t)clamp(d2 * 256 / (50 * 50), 0, 255);
+-                c = fa_mix(FA_RGB(0x3D, 0x39, 0x35), FA_RGB(0x0C, 0x0B, 0x0A), t);
+-                if (r2 > (rs - 2) * (rs - 2))
+-                    c = FA_RGB(0x04, 0x04, 0x04);                                   /* its black edge */
+-            }
+-            if (r2 <= 28 * 28)
+-                c = r2 > 26 * 26 ? FA_RGB(0x2B, 0x28, 0x25) : FA_RGB(0x0D, 0x0C, 0x0B);   /* the plate and its rim */
+-            if (r2 <= 20 * 20)
+-                c = FA_RGB(0x08, 0x08, 0x08);                                       /* the black ring */
+-            if (r2 <= 19 * 19) {                                                    /* the silver cap */
+-                uint32_t t = (uint32_t)clamp((dx + dy + 38) * 255 / 76, 0, 255), br = (ang * 28u * 4u) & 1023u;
+-                c = fa_silver(t);
+-                if (br < 40u && r2 > 3 * 3)
+-                    c = fa_mix(c, 0, 40);                                           /* the brushing */
+-                if (r2 > 17 * 17)
+-                    c = fa_mix(c, 0xFFFF, 60);                                      /* the lit rim */
++            if (r2 <= 34 * 34) {
++                c = FA_RGB(0x1E, 0x13, 0x38);                                       /* flat: the number sits on this exact colour */
++                if (r2 > 32 * 32)
++                    c = FA_RGB(0x4A, 0x35, 0x70);                                   /* the rim */
+             }
+             fa_knob_bmp[y * 38 + x] = c ? (uint16_t)(c | 0x0841u) : 0u;
+         }
+@@ -151,7 +132,23 @@
+                 cv_pset(cx - 19 + x, cy - 19 + y, c);
+         }
+ }
+-
++/* an arc of radius rad from angle a0 to a1 (degrees clockwise from the top, a0 < a1 <= 495), th px thick, one run of
++ * short chords (9 degrees: well under a pixel off the circle at these radii) */
++static void fa_arc(int32_t cx, int32_t cy, int32_t rad, int32_t a0, int32_t a1, uint16_t col, int32_t th)
++{
++    int32_t a, px = 0, py = 0, first = 1;
++    for (a = a0;; a += 9) {
++        int32_t b = a > a1 ? a1 : a, ai = (b % 360) * 1024 / 360;
++        int32_t x = cx + SINE[ai & 1023] * rad / 32768, y = cy - SINE[(ai + 256) & 1023] * rad / 32768;
++        if (!first)
++            cv_line_t(px, py, x, y, col, th);
++        px = x;
++        py = y;
++        first = 0;
++        if (b >= a1)
++            break;
++    }
++}
+ /* ------------------------------------------------------------- text --- */
+ static int32_t fa_cap_y(const aafont_t *f) { return f == &AF_L ? AF_L_CAP_Y : f == &AF_N ? AF_N_CAP_Y : f == &AF_X ? AF_X_CAP_Y : f == &AF_S ? AF_S_CAP_Y : AF_M_CAP_Y; }
+ static int32_t fa_cap_h(const aafont_t *f) { return f == &AF_L ? AF_L_CAP_H : f == &AF_N ? AF_N_CAP_H : f == &AF_X ? AF_X_CAP_H : f == &AF_S ? AF_S_CAP_H : AF_M_CAP_H; }
+@@ -179,12 +176,16 @@
+ }
+ 
+ /* a polyline of points (x, y in 1/100 of w, h; y up) in the box x, y, w, h */
+-static void fa_poly(const int16_t *pt, uint32_t n, int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
++static void fa_poly_t(const int16_t *pt, uint32_t n, int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t th)
+ {
+     uint32_t i;
+     for (i = 0; i + 1u < n; i++)
+         cv_line_t(x + pt[2 * i] * w / 100, y + h / 2 - pt[2 * i + 1] * h / 200, x + pt[2 * i + 2] * w / 100,
+-                  y + h / 2 - pt[2 * i + 3] * h / 200, c, 2);
++                  y + h / 2 - pt[2 * i + 3] * h / 200, c, th);
++}
++static void fa_poly(const int16_t *pt, uint32_t n, int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
++{
++    fa_poly_t(pt, n, x, y, w, h, c, 2);
+ }
+ static const int16_t FA_WAVE[7][26] = {                 /* TRI SHARK SAW SQR PULSE W PULSE N SIN: x 0..100, y -100..100 */
+     {0, 0, 25, 100, 75, -100, 100, 0, -1, -1, -1, -1},
+@@ -218,66 +219,60 @@
+     fa_num(s, ratio);
+ }
+ 
++/* the Mini Lead knob (the approved look): the faint 270-degree track, the filled body, ONE arc from 0 to the value
++ * (never a second trail), the pointer dot at its end and the number in the middle; hot = the cursor's brighter arc */
++static void fa_neon_dial(int32_t cx, int32_t cy, int32_t ratio, int hot, const char *txt)
++{
++    int32_t r = clamp(ratio, 0, 1000), a1 = 225 + r * 270 / 1000, ai = (a1 % 360) * 1024 / 360;
++    int32_t px = cx + SINE[ai & 1023] * 22 / 32768, py = cy - SINE[(ai + 256) & 1023] * 22 / 32768;
++    fa_arc(cx, cy, 22, 225, 495, FA_LINE, 3);
++    fa_knob_draw(cx, cy);
++    if (a1 > 225)
++        fa_arc(cx, cy, 22, 225, a1, hot ? FA_RED : FA_OR, 3);
++    {                                                      /* the pointer: a round dot (a 5 x 5 without its corners) on the arc's end */
++        uint16_t pc = hot ? FA_CR : FA_RGB(0xF5, 0xEE, 0xFF);
++        cv_rect(px - 1, py - 2, 3, 5, pc);
++        cv_rect(px - 2, py - 1, 5, 3, pc);
++    }
++    if (txt && *txt)
++        fa_pc_text(cx, cy - fa_cap_h(&AF_S) / 2, &AF_S, txt, FA_CR, FA_RGB(0x1E, 0x13, 0x38));
++}
++
+ static void fa_knob_col(uint32_t pg, uint32_t i, int32_t cx, int hot)
+ {
+     const char *lb, *un;
+     char val[16];
+-    int32_t ratio, k, cy = 84, n = 11, a, dy = pg == 6u ? 10 : 0;   /* FX: the knobs and their labels 10 px lower */
++    int32_t ratio, cy = 84, dy = pg == 6u ? 10 : 0;         /* FX: the knobs and their labels 10 px lower */
+     uint32_t ic;
+     const fmgf_t *f = fmg_field(pg, i);
+     uint16_t lab = hot ? FA_OR : FA_CR;
+     cy += dy;
+     fmg_card_at(pg, i, -1, &lb, val, &un, &ratio, &ic);
+-    n = f->kind == FK_NAME && f->b == FN_RANGE ? 6 : 11;
+-    for (k = 0; k < n; k++) {                              /* the scale: ticks, then the numerals or the ranges */
+-        int32_t ai = (-135 + 270 * k / (n - 1) + 360) % 360 * 1024 / 360, sn = SINE[ai & 1023], cs = SINE[(ai + 256) & 1023];
+-        cv_line_t(cx + sn * 22 / 32768, cy - cs * 22 / 32768, cx + sn * 25 / 32768, cy - cs * 25 / 32768, FA_CR, 1);
+-        if (n == 6 ? (k == 0 || k == 5) : (k == 0 || k == 5 || k == 10)) {
+-            char t[8];
+-            if (n == 6)
+-                str_cpy(t, FMG_RANGE[k], 8);
+-            else if (f->kind == FK_PAR && f->a == P_E0) {       /* the cutoff's dial: -5 0 +5 */
+-                t[0] = k == 10 ? '+' : 0;
+-                fmt_int(t + (k == 10), k - 5);
+-            } else
+-                fmt_int(t, k);
+-            fa_ctext(cx + sn * 31 / 32768, cy - cs * 31 / 32768 - 3, &AF_X, t, FA_MU);
+-        }
+-    }
+-    if (hot)                                               /* the cursor: an orange ring round the skirt */
+-        for (k = 0; k < 64; k++)
+-            cv_pset(cx + SINE[k * 16 & 1023] * 21 / 32768, cy - SINE[(k * 16 + 256) & 1023] * 21 / 32768, FA_OR);
+-    fa_knob_draw(cx, cy);
+-    a = (ratio < 0 ? 0 : ratio) * 270 / 1000 + 225;        /* the pointer: a dot between the cap and the skirt */
+-    {
+-        int32_t ai = a % 360 * 1024 / 360, px = cx + SINE[ai & 1023] * 12 / 32768, py = cy - SINE[(ai + 256) & 1023] * 12 / 32768;
+-        cv_rect(px - 1, py - 1, 3, 3, FA_RGB(0xF6, 0xF1, 0xE3));
+-    }
+-    fa_ctext(cx, 38 + dy + (pg == 1u && i < 3u ? 6 : 0), &AF_X, f->lb, lab);   /* OSC tab: OSC 1..3 labels 6 px lower */
+     if (f->kind == FK_NAME && f->b == FN_RANGE) {
+         str_cpy(val, FMG_RANGE[clamp((int32_t)fmg_byte(f->a), 0, 5)], 16);
+     } else {
+         fa_val(val, ratio, f);
+     }
+-    fa_ctext(cx, 112 + dy, &AF_S, val, FA_OR);
++    fa_neon_dial(cx, cy, ratio < 0 ? 0 : ratio, hot, val);   /* the number inside the knob */
++    fa_ctext(cx, 38 + dy + (pg == 1u && i < 3u ? 6 : 0), &AF_X, f->lb, lab);   /* OSC tab: OSC 1..3 labels 6 px lower */
+     if (pg == 6u)                                          /* FX: the parameter each knob sets (the effect is the label above); no K1..K4 */
+-        fa_ctext(cx, 127 + dy, &AF_X, i == 3u ? "GAIN" : "MIX", FA_RGB(0x5D, 0x55, 0x4A));
++        fa_ctext(cx, 127 + dy, &AF_X, i == 3u ? "GAIN" : "MIX", FA_RGB(0x7A, 0x69, 0x9E));
+ }
+ 
+ static void fa_switch(uint32_t pg, uint32_t ex, int32_t cx, int hot)
+ {
+     const fmgf_t *f = fmg_field(pg, 4u + ex);
+     int on = fmg_sw_on(f), x = cx - 15, y = pg == 0u ? 154 : pg == 2u ? 136 : 163;   /* CTRL: higher, no ON / OFF under it (VOICES below); MIXER: raised */
+-    uint16_t col = pg == 0u ? FA_RED : pg == 2u ? FA_BLUE : on ? FA_OR : FA_RGB(0xD9, 0xD2, 0xC0);
++    uint16_t col = pg == 0u ? FA_RED : pg == 2u ? FA_BLUE : on ? FA_OR : FA_RGB(0xC4, 0xB5, 0xE0);
+     if (hot)
+         cv_frame(x - 3, y - 3, 36, 20, FA_OR);
+-    cv_rect(x, y, 31, 14, FA_RGB(0x4A, 0x44, 0x3D));
+-    cv_rect(x + 1, y + 1, 29, 12, FA_RGB(0x0D, 0x0C, 0x0B));
++    cv_rect(x, y, 31, 14, FA_RGB(0x4A, 0x35, 0x70));
++    cv_rect(x + 1, y + 1, 29, 12, FA_RGB(0x0A, 0x06, 0x12));
+     cv_rect(on ? x + 15 : x + 2, y + 2, 14, 10, col);
+     if (pg != 2u)                                          /* MIXER: the buttons have no name above them */
+         fa_ctext(cx, pg == 0u ? 141 : 150, &AF_X, f->lb, hot ? FA_OR : FA_CR);
+     if (pg == 2u)                                          /* MIXER: ON light, OFF dark */
+-        fa_ctext(cx, y + 19, &AF_X, on ? "ON" : "OFF", on ? FA_CR : FA_RGB(0x4A, 0x44, 0x3D));
++        fa_ctext(cx, y + 19, &AF_X, on ? "ON" : "OFF", on ? FA_CR : FA_RGB(0x4A, 0x35, 0x70));
+     else if (pg != 0u)
+         fa_ctext(cx, 182, &AF_X, on ? "ON" : "OFF", on ? FA_OR : FA_MU);
+ }
+@@ -290,11 +285,11 @@
+     fa_ctext(36, 139, &AF_X, "MODE", FA_CR);                        /* the switch's title, just above it */
+     if (hot)
+         cv_frame(x - 3, y - 3, w + 6, h + 6, FA_OR);
+-    cv_rect(x, y, w, h, FA_RGB(0x4A, 0x44, 0x3D));
+-    cv_rect(x + 1, y + 1, w - 2, h - 2, FA_RGB(0x0D, 0x0C, 0x0B));
++    cv_rect(x, y, w, h, FA_RGB(0x4A, 0x35, 0x70));
++    cv_rect(x + 1, y + 1, w - 2, h - 2, FA_RGB(0x0A, 0x06, 0x12));
+     cv_rect(on ? x + w / 2 : x + 2, y + 2, w / 2 - 2, h - 4, FA_RED);     /* the thumb is always red */
+-    fa_rtext(x - 4, ty, &AF_X, "LP", on ? FA_RGB(0x4A, 0x44, 0x3D) : FA_CR);     /* the chosen word light, the other dark, as MIX's ON / OFF */
+-    fa_ltext(x + w + 4, ty, &AF_X, "HP", on ? FA_CR : FA_RGB(0x4A, 0x44, 0x3D));
++    fa_rtext(x - 4, ty, &AF_X, "LP", on ? FA_RGB(0x4A, 0x35, 0x70) : FA_CR);     /* the chosen word light, the other dark, as MIX's ON / OFF */
++    fa_ltext(x + w + 4, ty, &AF_X, "HP", on ? FA_CR : FA_RGB(0x4A, 0x35, 0x70));
+ }
+ /* FILT: FILT. MOD under the LP / HP button: the MOD FLT switch of CTRL (the filter follows the modulation), its name above */
+ static void fa_filtmod(int hot)
+@@ -305,10 +300,10 @@
+     fa_ctext(36, 169, &AF_X, f->lb, hot ? FA_OR : FA_CR);      /* its name just above, as MODE is above LP / HP */
+     if (hot)
+         cv_frame(x - 3, y - 3, w + 6, h + 6, FA_OR);
+-    cv_rect(x, y, w, h, FA_RGB(0x4A, 0x44, 0x3D));
+-    cv_rect(x + 1, y + 1, w - 2, h - 2, FA_RGB(0x0D, 0x0C, 0x0B));
++    cv_rect(x, y, w, h, FA_RGB(0x4A, 0x35, 0x70));
++    cv_rect(x + 1, y + 1, w - 2, h - 2, FA_RGB(0x0A, 0x06, 0x12));
+     cv_rect(on ? x + w / 2 : x + 2, y + 2, w / 2 - 2, h - 4, FA_RED);
+-    fa_ltext(x + w + 4, y + (h - fa_cap_h(&AF_X)) / 2, &AF_X, on ? "ON" : "OFF", on ? FA_CR : FA_RGB(0x4A, 0x44, 0x3D));   /* the state, right of the box, as MIX's ON / OFF */
++    fa_ltext(x + w + 4, y + (h - fa_cap_h(&AF_X)) / 2, &AF_X, on ? "ON" : "OFF", on ? FA_CR : FA_RGB(0x4A, 0x35, 0x70));   /* the state, right of the box, as MIX's ON / OFF */
+ }
+ 
+ /* MIXER: the noise colour, a button under NOISE: ON = PINK, OFF = WHITE, the text always in the ON colour */
+@@ -318,8 +313,8 @@
+     int on = fmg_sw_on(f), x = cx - 15, y = 170;
+     if (hot)
+         cv_frame(x - 3, y - 3, 36, 20, FA_OR);
+-    cv_rect(x, y, 31, 14, FA_RGB(0x4A, 0x44, 0x3D));
+-    cv_rect(x + 1, y + 1, 29, 12, FA_RGB(0x0D, 0x0C, 0x0B));
++    cv_rect(x, y, 31, 14, FA_RGB(0x4A, 0x35, 0x70));
++    cv_rect(x + 1, y + 1, 29, 12, FA_RGB(0x0A, 0x06, 0x12));
+     cv_rect(on ? x + 15 : x + 2, y + 2, 14, 10, FA_BLUE);
+     fa_ctext(cx, y + 19, &AF_X, on ? "PINK" : "WHITE", FA_CR);
+ }
+@@ -329,7 +324,7 @@
+ {
+     int poly = TSEL->p[P_VOICE] == V_POLY;
+     int32_t x = 60, y = 184, ty = y + 1 + (13 - AF_X_CAP_H) / 2 - AF_X_CAP_Y;   /* the cap height centred in the 13 rows */
+-    const uint16_t dk = FA_RGB(0x0D, 0x0C, 0x0B), ink = FA_RGB(0x1A, 0x0F, 0x06), bg = FA_RGB(0xD9, 0xD2, 0xC0);   /* beige */
++    const uint16_t dk = FA_RGB(0x0A, 0x06, 0x12), ink = FA_RGB(0x0A, 0x04, 0x14), bg = FA_RGB(0xC4, 0xB5, 0xE0);   /* beige */
+     if (hot)
+         cv_frame(x - 2, y - 2, 124, 19, bg);                 /* the cursor: a second beige border */
+     cv_rect(x, y, 120, 15, bg);
+@@ -400,32 +395,19 @@
+     }
+ }
+ 
+-/* a smaller knob (a scale of ticks, no numerals) for a control that has no K slot: its label above, its value below */
++/* the same knob for a control that has no K slot (DET 3...): its label above, its value inside */
+ static void fa_knob_mini(uint32_t pg, uint32_t i, int32_t cx, int32_t cy, int hot)
+ {
+     const char *lb, *un;
+     char val[16];
+-    int32_t ratio, k, a;
++    int32_t ratio;
+     uint32_t ic;
+     const fmgf_t *f = fmg_field(pg, i);
+     fmg_card_at(pg, i, -1, &lb, val, &un, &ratio, &ic);
+-    for (k = 0; k < 11; k++) {
+-        int32_t ai = (-135 + 270 * k / 10 + 360) % 360 * 1024 / 360, sn = SINE[ai & 1023], cs = SINE[(ai + 256) & 1023];
+-        cv_line_t(cx + sn * 22 / 32768, cy - cs * 22 / 32768, cx + sn * 25 / 32768, cy - cs * 25 / 32768, FA_CR, 1);
+-    }
+-    if (hot)
+-        for (k = 0; k < 64; k++)
+-            cv_pset(cx + SINE[k * 16 & 1023] * 21 / 32768, cy - SINE[(k * 16 + 256) & 1023] * 21 / 32768, FA_OR);
+-    fa_knob_draw(cx, cy);
+-    a = (ratio < 0 ? 0 : ratio) * 270 / 1000 + 225;
+-    {
+-        int32_t ai = a % 360 * 1024 / 360, px = cx + SINE[ai & 1023] * 12 / 32768, py = cy - SINE[(ai + 256) & 1023] * 12 / 32768;
+-        cv_rect(px - 1, py - 1, 3, 3, FA_RGB(0xF6, 0xF1, 0xE3));
+-    }
+-    fa_ctext(cx, 138, &AF_X, lb, hot ? FA_OR : FA_CR);
+     if (f->kind != FK_NAME && (f->kind != FK_GLB || GP[f->a].fmt == F_PCT))
+         fa_val(val, ratio, f);
+-    fa_ctext(cx, 201, &AF_S, val, FA_OR);
++    fa_neon_dial(cx, cy, ratio < 0 ? 0 : ratio, hot, val);
++    fa_ctext(cx, 138, &AF_X, lb, hot ? FA_OR : FA_CR);
+ }
+ 
+ /* a 3 x 5 pixel font for the faders' small labels (A..Z): three bits a row, the top row first */
+@@ -500,8 +482,8 @@
+     cv_rect(x, y, 44, 7, FA_LINE);
+     cv_rect(x + 1, y + 1, 42, 5, FA_BOX);
+     cv_rect(x + 1, y + 1, fw, 5, FA_OR);
+-    cv_rect(x + 1 + fw - (fw > 1 ? 1 : 0), y - 1, 2, 9, FA_RGB(0xF6, 0xF1, 0xE3));     /* the cap */
+-    fa_tiny_text(cx, 152, lb, hot ? FA_OR : FA_RGB(0xA6, 0x9C, 0x88));
++    cv_rect(x + 1 + fw - (fw > 1 ? 1 : 0), y - 1, 2, 9, FA_RGB(0xF5, 0xEE, 0xFF));     /* the cap */
++    fa_tiny_text(cx, 152, lb, hot ? FA_OR : FA_RGB(0xA9, 0x9C, 0xC8));
+     if (f->kind != FK_NAME && (f->kind != FK_GLB || GP[f->a].fmt == F_PCT))
+         fa_val(val, ratio, f);
+     else if (f->a == G_CRATE)                              /* RATE in Hz */
+@@ -509,37 +491,24 @@
+     fa_ctext(cx, 186, &AF_S, val, FA_OR);
+ }
+ 
+-/* one knob of an FX pop-up: a scale of ticks, the dial and its pointer, the label above and the value below */
++/* one knob of an FX pop-up: the same knob, the label above, the value inside */
+ static void fa_pop_knob(uint32_t pg, uint32_t i, int32_t cx, int32_t cy, int hot)
+ {
+     const char *lb, *un;
+     char val[16];
+-    int32_t ratio, k, a;
++    int32_t ratio;
+     uint32_t ic;
+     const fmgf_t *f = fmg_field(pg, i);
+     fmg_card_at(pg, i, -1, &lb, val, &un, &ratio, &ic);
+-    for (k = 0; k < 11; k++) {
+-        int32_t ai = (-135 + 270 * k / 10 + 360) % 360 * 1024 / 360, sn = SINE[ai & 1023], cs = SINE[(ai + 256) & 1023];
+-        cv_line_t(cx + sn * 22 / 32768, cy - cs * 22 / 32768, cx + sn * 25 / 32768, cy - cs * 25 / 32768, FA_CR, 1);
+-    }
+-    if (hot)
+-        for (k = 0; k < 64; k++)
+-            cv_pset(cx + SINE[k * 16 & 1023] * 21 / 32768, cy - SINE[(k * 16 + 256) & 1023] * 21 / 32768, FA_OR);
+-    fa_knob_draw(cx, cy);
+-    a = (ratio < 0 ? 0 : ratio) * 270 / 1000 + 225;
+-    {
+-        int32_t ai = a % 360 * 1024 / 360, px = cx + SINE[ai & 1023] * 12 / 32768, py = cy - SINE[(ai + 256) & 1023] * 12 / 32768;
+-        cv_rect(px - 1, py - 1, 3, 3, FA_RGB(0xF6, 0xF1, 0xE3));
+-    }
+-    fa_ctext(cx, cy - 42, &AF_X, f->lb, hot ? FA_OR : FA_CR);
+     if (f->kind == FK_PAR || (f->kind == FK_GLB && GP[f->a].fmt == F_PCT))
+         fa_val(val, ratio, f);
+-    fa_ctext(cx, cy + 32, &AF_S, val, FA_OR);
++    fa_neon_dial(cx, cy, ratio < 0 ? 0 : ratio, hot, val);
++    fa_ctext(cx, cy - 42, &AF_X, f->lb, hot ? FA_OR : FA_CR);
+ }
+ static void fa_fx_dialog(void)
+ {
+     uint32_t pg = 7u + fmg_fx, i;
+-    const uint16_t bgd = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bgd = FA_RGB(0x16, 0x0E, 0x26);
+     cv_rect(12, 42, 216, 164, FA_OR);
+     cv_rect(14, 44, 212, 160, bgd);
+     fa_ctext(120, 50, &AF_S, FMG_PAGE[pg].name, FA_CR);
+@@ -554,12 +523,12 @@
+     static const char *const WV[7] = {"TRI", "SHARK", "SAW", "SQR", "PULSE W", "PULSE N", "SIN"};
+     uint32_t j;
+     for (j = 0; j < 3u; j++) {                             /* each box sits under its oscillator's knob (the columns of fa_scene) */
+-        int32_t cx = 36 + (int32_t)j * 56, x = cx - 26, w = clamp((int32_t)fmg_byte(FG_W1 + j), 0, 6);
++        int32_t cx = 36 + (int32_t)j * 56, x = cx - 22, w = clamp((int32_t)fmg_byte(FG_W1 + j), 0, 6);
+         int hot = cur == 4u + j;
+-        cv_rect(x, 146, 52, 36, hot ? FA_OR : FA_LINE);
+-        cv_rect(x + 1, 147, 50, 34, FA_BOX);
+-        fa_poly(FA_WAVE[w], FA_WAVE_N[w], x + 5, 151, 42, 26, FA_OR);
+-        fa_ctext(cx, 188, &AF_X, WV[w], hot ? FA_OR : FA_CR);
++        cv_rect(x, 148, 44, 30, hot ? FA_OR : FA_LINE);
++        cv_rect(x + 1, 149, 42, 28, FA_BOX);
++        fa_poly_t(FA_WAVE[w], FA_WAVE_N[w], x + 7, 155, 30, 16, hot ? FA_OR : FA_MU, 1);
++        fa_ctext(cx, 186, &AF_X, WV[w], hot ? FA_OR : FA_CR);
+     }
+     fa_knob_mini(pg, 7, 204, 173, cur == 7u);
+ }
+@@ -654,7 +623,7 @@
+ {
+     uint32_t k = fa_sv_slot, i;
+     char l[4];
+-    const uint16_t bgd = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bgd = FA_RGB(0x16, 0x0E, 0x26);
+     cv_rect(10, 26, 220, 188, FA_OR);
+     cv_rect(12, 28, 216, 184, bgd);
+     fa_slot_num(l, k);
+@@ -681,7 +650,7 @@
+  * goes back to the name */
+ static void fa_confirm_dialog(void)
+ {
+-    const uint16_t bgd = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bgd = FA_RGB(0x16, 0x0E, 0x26);
+     char l[4], nm[24];
+     const aafont_t *f = &AF_L;
+     uint32_t i;
+@@ -715,7 +684,7 @@
+  * (then the progress), SAVE on NO or a page button refuses */
+ static void fa_restore_dialog(void)
+ {
+-    const uint16_t bgd = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bgd = FA_RGB(0x16, 0x0E, 0x26);
+     static const int32_t BX[2] = {34, 126};              /* NO, YES: the boxes */
+     static const char *const BL[2] = {"NO", "YES"};
+     uint32_t i;
+@@ -776,14 +745,14 @@
+ static void fa_frame(const char *title)
+ {
+     cv_rect(10, 24, 220, 186, FA_OR);
+-    cv_rect(12, 26, 216, 182, FA_RGB(0x1B, 0x19, 0x17));
++    cv_rect(12, 26, 216, 182, FA_RGB(0x16, 0x0E, 0x26));
+     fa_ctext(120, 36, &AF_M, title, FA_CR);
+ }
+ /* a line of a pop-up: the label on the left, the value on the right, the highlight under the chosen one */
+ static void fa_line(int32_t y, const char *lb, const char *val, int hot)
+ {
+     if (hot)
+-        cv_rect(16, y - 5, 208, 21, FA_RGB(0x2E, 0x28, 0x22));
++        cv_rect(16, y - 5, 208, 21, FA_RGB(0x2A, 0x1C, 0x46));
+     fa_ltext(22, y, &AF_M, lb, hot ? FA_OR : FA_CR);
+     fa_rtext(218, y, &AF_M, val, hot ? FA_OR : FA_CR);
+ }
+@@ -889,7 +858,7 @@
+ {
+     char b[8];
+     cv_rect(26, 60, 188, 112, FA_OR);
+-    cv_rect(28, 62, 184, 108, FA_RGB(0x1B, 0x19, 0x17));
++    cv_rect(28, 62, 184, 108, FA_RGB(0x16, 0x0E, 0x26));
+     fmt_int(b, song.g[G_BPM]);
+     fa_ctext(120, 70, &AF_L, b, FA_OR);
+     fa_ctext(120, 108, &AF_S, "BPM", FA_MU);
+@@ -995,7 +964,7 @@
+ {
+     const track_t *t = TSEL;
+     uint32_t i, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), now = song.playing ? t->seq_idx % len : 99u;
+-    const uint16_t bg = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bg = FA_RGB(0x16, 0x0E, 0x26);
+     char b[16];
+     uint32_t notes = 0;
+     cv_rect(10, 0, 220, 240, FA_OR);
+@@ -1004,7 +973,7 @@
+         notes |= t->step[i].n;
+     for (i = 0; i < NSTEP; i++) {
+         int32_t x = 31 + (int32_t)(i % 8u) * SQ_PITCH, y = 10 + (int32_t)(i / 8u) * SQ_PITCH;
+-        uint16_t c = FA_RGB(0x2A, 0x25, 0x20);            /* empty */
++        uint16_t c = FA_RGB(0x24, 0x18, 0x3C);            /* empty */
+         if (i == now)
+             c = FA_OR;
+         else if (i < len && t->step[i].n)
+@@ -1012,7 +981,7 @@
+         else if (fa_sq_rec && i == fa_sq_cur && fa_sq_blink())
+             c = FA_CR;                                    /* the next slot of the take */
+         else if (i < len && (notes || fa_sq_cur))
+-            c = FA_RGB(0x5A, 0x22, 0x1C);                 /* a rest of the take (SELECT, 1.22.0): a dark red */
++            c = FA_RGB(0x5A, 0x1C, 0x3C);                 /* a rest of the take (SELECT, 1.22.0): a dark red */
+         cv_rrect(x, y, SQ_SIZE, SQ_SIZE, 4, c, bg);
+     }
+     str_cpy(b, fa_sq_rec ? "REC" : song.playing ? "PLAY" : "STOP", 5);
+@@ -1510,7 +1479,7 @@
+ static uint8_t fa_fr_yes;
+ static void fa_fr_dialog(void)
+ {
+-    const uint16_t bgd = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bgd = FA_RGB(0x16, 0x0E, 0x26);
+     uint32_t i;
+     static const int32_t BX[2] = {34, 126};              /* NO, YES: the boxes */
+     static const char *const BL[2] = {"NO", "YES"};
+@@ -1651,7 +1620,7 @@
+             else
+                 str_cpy(cc, "OFF", 4);
+             if (hot)
+-                cv_rect(16, y - 4, 204, 20, FA_RGB(0x2E, 0x28, 0x22));
++                cv_rect(16, y - 4, 204, 20, FA_RGB(0x2A, 0x1C, 0x46));
+             fa_ltext(20, y + 3, &AF_X, tag, FA_MU);
+             fa_ltext(54, y, &AF_M, nm, hot ? FA_OR : FA_CR);
+             fa_rtext(214, y, &AF_M, cc, hot ? FA_OR : FA_CR);
+@@ -1662,7 +1631,7 @@
+             if (thumb < 12)
+                 thumb = 12;
+             at = (FA_NCC > 6u) ? (int32_t)top * (th - thumb) / (int32_t)(FA_NCC - 6u) : 0;
+-            cv_rect(223, ty, 3, th, FA_RGB(0x2A, 0x25, 0x20));
++            cv_rect(223, ty, 3, th, FA_RGB(0x24, 0x18, 0x3C));
+             cv_rect(223, ty + at, 3, thumb, FA_CR);
+         }
+         fa_ctext(120, 190, &AF_S, "MIDI LEARN: SEND A CC   " FA_ALG " = CC", FA_OR);
+@@ -1699,7 +1668,7 @@
+     if (text_w(&AF_L, nm) > 204)
+         f = &AF_M;
+     cv_rect(12, 70, 216, 100, FA_OR);
+-    cv_rect(14, 72, 212, 96, FA_RGB(0x1B, 0x19, 0x17));
++    cv_rect(14, 72, 212, 96, FA_RGB(0x16, 0x0E, 0x26));
+     fa_ctext(120, 84, &AF_L, num, FA_OR);
+     fa_ctext(120, 126, f, nm, FA_CR);
+ }
+@@ -1720,7 +1689,7 @@
+ static void fa_cpu_draw(void)
+ {
+     cv_rect(20, 96, 200, 26, FA_OR);
+-    cv_rect(22, 98, 196, 22, FA_RGB(0x1B, 0x19, 0x17));
++    cv_rect(22, 98, 196, 22, FA_RGB(0x16, 0x0E, 0x26));
+     fa_ctext(120, 102, &AF_M, "Warning: CPU High", FA_OR);
+ }
+ /* every frame: a new preset (PRESETS, a Program Change, a saved one loaded) is shown in the pop-up; 1 = it changed now
+@@ -1767,7 +1736,7 @@
+ static void fa_battery(int32_t xr, int32_t y)
+ {
+     uint32_t st = fa_batt(), bars = st & 7u, i;
+-    uint16_t bg = fa_bg(y + 4), ink = st & 8u ? FA_RED : FA_RGB(0xD9, 0xD2, 0xC0), lit = st & 8u ? FA_RED : FA_CR;
++    uint16_t bg = fa_bg(y + 4), ink = st & 8u ? FA_RED : FA_RGB(0xC4, 0xB5, 0xE0), lit = st & 8u ? FA_RED : FA_CR;
+     int32_t x = xr - 25;
+     cv_rect(x, y, 23, 10, ink);                              /* the outline: a 23 x 10 body and a 2 x 4 nub */
+     cv_rect(x + 1, y + 1, 21, 8, bg);
+@@ -1777,7 +1746,7 @@
+     if (st & 16u) {                                          /* the bolt over the bars: rows of {y, x0, x1} in the body, a dark edge, then an orange core */
+         static const uint8_t R[7][3] = {{1, 12, 13}, {2, 11, 12}, {3, 10, 11}, {4, 9, 12}, {5, 10, 11}, {6, 9, 10}, {7, 8, 9}};
+         for (i = 0; i < 7u; i++)
+-            cv_rect(x + (int32_t)R[i][1] - 1, y + (int32_t)R[i][0], (int32_t)(R[i][2] - R[i][1]) + 3, 1, FA_RGB(0x0E, 0x0D, 0x0C));
++            cv_rect(x + (int32_t)R[i][1] - 1, y + (int32_t)R[i][0], (int32_t)(R[i][2] - R[i][1]) + 3, 1, FA_RGB(0x0C, 0x07, 0x16));
+         for (i = 0; i < 7u; i++)
+             cv_rect(x + (int32_t)R[i][1], y + (int32_t)R[i][0], (int32_t)(R[i][2] - R[i][1]) + 1, 1, FA_OR);
+     }
+@@ -1795,44 +1764,35 @@
+     cv_rect(8, 0, 224, 240, fa_bg(0));                       /* the panel: the gradient in 20 bands */
+     for (i = 0; i < 20u; i++)
+         cv_rect(8, (int32_t)i * 12, 224, 12, fa_bg((int32_t)i * 12 + 6));
+-    for (x = 0; x < 8; x++) {                                /* the wood sides: a horizontal gradient and the grain */
+-        uint16_t w = x < 4 ? fa_mix(FA_RGB(0x4E, 0x2B, 0x14), FA_RGB(0x8A, 0x54, 0x30), (uint32_t)x * 64u)
+-                           : fa_mix(FA_RGB(0x8A, 0x54, 0x30), FA_RGB(0x5C, 0x33, 0x19), (uint32_t)(x - 4) * 64u);
+-        cv_rect(x, 0, 1, 240, w);
+-        cv_rect(232 + x, 0, 1, 240, w);
+-    }
+-    for (i = 1; i < 240u; i += 7u) {
+-        cv_rect(0, (int32_t)i, 8, 1, FA_RGB(0x3A, 0x1C, 0x0B));
+-        cv_rect(232, (int32_t)i, 8, 1, FA_RGB(0x3A, 0x1C, 0x0B));
+-        cv_rect(0, (int32_t)i + 3, 8, 1, FA_RGB(0x42, 0x20, 0x0D));
+-        cv_rect(232, (int32_t)i + 3, 8, 1, FA_RGB(0x42, 0x20, 0x0D));
+-    }
+-    cv_rect(8, 0, 224, 22, FA_RGB(0x0E, 0x0D, 0x0C));        /* the header: the name and the seven tabs */
+-    {                                                    /* the logo as on the splash: FM and 1 orange, ini- cream */
+-        int32_t lx = 12;
+-        cv_text_on(lx, 3, &AF_S, "FM", FA_OR, FA_RGB(0x0E, 0x0D, 0x0C));
+-        lx += text_w(&AF_S, "FM");
+-        cv_text_on(lx, 3, &AF_S, "ini-", FA_CR, FA_RGB(0x0E, 0x0D, 0x0C));
+-        lx += text_w(&AF_S, "ini-");
+-        cv_text_on(lx, 3, &AF_S, "1", FA_OR, FA_RGB(0x0E, 0x0D, 0x0C));
++    cv_rect(0, 0, 8, 240, FA_RGB(0x08, 0x03, 0x0F));          /* the sides: plain dark, no wood (Mini Lead) */
++    cv_rect(232, 0, 8, 240, FA_RGB(0x08, 0x03, 0x0F));
++    cv_rect(7, 0, 1, 240, FA_LINE);
++    cv_rect(232, 0, 1, 240, FA_LINE);
++    cv_rect(8, 0, 224, 22, FA_RGB(0x0C, 0x07, 0x16));        /* the header: the name and the seven tabs */
++    {                                                    /* the name: MINI cream, LEAD violet (the font that fits left of the tabs) */
++        const aafont_t *lf = text_w(&AF_S, "MINI LEAD") <= 46 ? &AF_S : &AF_X;
++        int32_t lx = 12, ly = 11 - fa_cap_y(lf) - fa_cap_h(lf) / 2 + 1;
++        cv_text_on(lx, ly, lf, "MINI ", FA_CR, FA_RGB(0x0C, 0x07, 0x16));
++        lx += text_w(lf, "MINI ");
++        cv_text_on(lx, ly, lf, "LEAD", FA_OR, FA_RGB(0x0C, 0x07, 0x16));
+     }
+     {
+         static const uint8_t TW[FA_NPAGE] = {24, 22, 20, 22, 30, 30, 18};
+         int32_t tx = 60;
+         for (i = 0; i < FA_NPAGE; i++) {
+-            uint16_t bgc = i == pg ? FA_OR : FA_RGB(0x1E, 0x1B, 0x19);
++            uint16_t bgc = i == pg ? FA_OR : FA_RGB(0x1C, 0x12, 0x30);
+             cv_rect(tx, 2, TW[i] - 1, 18, bgc);
+             cv_text_on(tx + (TW[i] - 1) / 2 - text_w(&AF_X, FA_TAB[i]) / 2, 11 - AF_X_CAP_Y - AF_X_CAP_H / 2 + 1, &AF_X,
+-                       FA_TAB[i], i == pg ? FA_RGB(0x1A, 0x0F, 0x06) : FA_MU, bgc);
++                       FA_TAB[i], i == pg ? FA_RGB(0x0A, 0x04, 0x14) : FA_MU, bgc);
+             tx += TW[i];
+         }
+     }
+     cv_rect(14, 30, 212, 1, FA_RULE);                         /* the section title on its rule */
+     {
+         int32_t w = text_w(&AF_S, FMG_PAGE[pg].name) + 14;
+-        cv_rect(120 - w / 2, 24, w, 13, FA_RGB(0x1B, 0x19, 0x17));
++        cv_rect(120 - w / 2, 24, w, 13, FA_RGB(0x16, 0x0E, 0x26));
+         cv_text_on(120 - text_w(&AF_S, FMG_PAGE[pg].name) / 2, 24 - AF_S_CAP_Y + 2, &AF_S, FMG_PAGE[pg].name, FA_CR,
+-                   FA_RGB(0x1B, 0x19, 0x17));
++                   FA_RGB(0x16, 0x0E, 0x26));
+     }
+     for (i = 0; i < 4u; i++)
+         fa_knob_col(pg, i, 36 + (int32_t)i * 56, cur == i);
+@@ -1886,7 +1846,7 @@
+     else if (fa_msg_on()) {
+         int32_t mw = text_w(&AF_M, fa_msg) + 20;
+         cv_rect(120 - mw / 2, 96, mw, 26, FA_OR);
+-        cv_rect(120 - mw / 2 + 2, 98, mw - 4, 22, FA_RGB(0x1B, 0x19, 0x17));
++        cv_rect(120 - mw / 2 + 2, 98, mw - 4, 22, FA_RGB(0x16, 0x0E, 0x26));
+         fa_ctext(120, 102, &AF_M, fa_msg, FA_OR);
+     }
+     if (fb_rs_state() == FB_RS_ASK || fb_rs == FB_RS_OK)
+@@ -1955,7 +1915,7 @@
+ static void fa_diag(void)
+ {
+     char b[40], t[16];
+-    const uint16_t bgd = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bgd = FA_RGB(0x16, 0x0E, 0x26);
+     cv_rect(6, 14, 228, 212, FA_OR);
+     cv_rect(8, 16, 224, 208, bgd);
+     fa_pc_text(120, 24, &AF_M, "BEND - DIAGNOSTICO", FA_CR, bgd);
+@@ -2050,7 +2010,7 @@
+ }
+ static void fa_bp_draw(void)
+ {
+-    const uint16_t bg = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bg = FA_RGB(0x16, 0x0E, 0x26);
+     int32_t w1, w2, w;
+     if (!fa_bp_on())
+         return;
+@@ -2072,7 +2032,7 @@
+ }
+ static void fa_mv_draw(void)
+ {
+-    const uint16_t bg = FA_RGB(0x1B, 0x19, 0x17);
++    const uint16_t bg = FA_RGB(0x16, 0x0E, 0x26);
+     uint32_t v = fa_mv_val();
+     char b[8];
+     if (!fa_mv_on())
+@@ -2110,7 +2070,7 @@
+         return;
+     }
+     for (band = 0; band < 2u; band++) {
+-        cv_begin(240, 120, FA_RGB(0x17, 0x15, 0x13));
++        cv_begin(240, 120, FA_RGB(0x12, 0x0A, 0x20));
+         cv_oy = -(int32_t)band * 120;
+         cv_cy0 = 0;
+         fa_scene();
+Binary files neon/tools/__pycache__/aa_raster.cpython-313.pyc and v2/tools/__pycache__/aa_raster.cpython-313.pyc differ
+Binary files neon/tools/__pycache__/fm1_install.cpython-313.pyc and v2/tools/__pycache__/fm1_install.cpython-313.pyc differ
+Binary files neon/tools/__pycache__/fm1pkg_make.cpython-313.pyc and v2/tools/__pycache__/fm1pkg_make.cpython-313.pyc differ
+Binary files neon/tools/__pycache__/gen_aa_font.cpython-313.pyc and v2/tools/__pycache__/gen_aa_font.cpython-313.pyc differ
+Binary files neon/tools/__pycache__/lz4blk.cpython-313.pyc and v2/tools/__pycache__/lz4blk.cpython-313.pyc differ
+Binary files neon/web/__pycache__/make_site.cpython-313.pyc and v2/web/__pycache__/make_site.cpython-313.pyc differ
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' neon/web/editor_fmini.html v2/web/editor_fmini.html
+--- a/web/editor_fmini.html	2026-12-06 19:01:43.698456708 -0300
++++ b/web/editor_fmini.html	2026-12-06 19:16:31.373051857 -0300
+@@ -270,7 +270,7 @@
+ const cstr = (a, i) => { let s = ""; while (i < a.length && a[i]) s += String.fromCharCode(a[i++]); return [s, i + 1]; };
+ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+ /* the newest firmware this page knows: keep it equal to FMINI_VER_MAJ/MIN/PATCH in firmware/src/core.h (the device reports its own, tag 0x49) */
+-const FW_LATEST = [2, 6, 8], FW_LATEST_TXT = "2.6.8";
++const FW_LATEST = [2, 6, 9], FW_LATEST_TXT = "2.6.9";
+ 
+ const dev = { access: null, inp: null, out: null, waiter: null, chain: Promise.resolve(), open: false };
+ 
