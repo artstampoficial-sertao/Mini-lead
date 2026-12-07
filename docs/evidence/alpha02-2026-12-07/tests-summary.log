@@ -1,0 +1,150 @@
+== smk_flash
+smk flash: no protected sector passes the app's allow-list (erase, page)                  ok
+smk flash: no protected sector passes the loader's allow-list                             ok
+smk flash: the RAM driver's own net (FL_PROTECTED) covers every protected sector          ok
+smk flash: straddling ranges refused: 0xBF000+0x2000, 0xE9000+0x2000, 0x3000+0x2000       ok
+smk flash: wrapping ranges refused (off + n past 4 GiB)                                   ok
+smk flash: app windows: FL_DATA 0x9D000-0xBAFFF, FL_OTA 0xBB000-0xBFFFF, FL_SMP 0xC2000-0xE9FFF ok
+smk flash: the stock marker sector 0xEA000: the whole sector only (its erase), never a page or a range into it ok
+smk flash: loader: app area 0x4000-0x9CFFF, records 0x9D000-0xBFFFF only                  ok
+smk flash: storage.c: every object (A/B) in FL_DATA (FMini-1's preset slots in FL_SMP), no two share a sector ok
+smk flash: FM6 voice bank 0xB0000: in FL_DATA, its own sector; objects below the owner tag 0xAF000 ok
+smk flash: storage.c: settings 0xAD000/0xAE000, projects from 0x9D000                     ok
+smk flash: FL_PLAIN_LO = the VM start 0x9D000                                             ok
+smk flash: FL_JEDEC_OK: the SMK part 0xEB6014 and 0x856014 only                           ok
+   rc=0
+== smk_owner
+smk owner: another firmware's store (another tag): cleared, tagged FMINI              ok
+smk owner: ... calibration (USRTRIM) and samples untouched                            ok
+smk owner: our own store: kept as it is                                               ok
+smk owner: an untagged store (FELUCCA_DATA_UNTAGGED_OK 0): cleared, tagged            ok
+smk owner: owner change over the intact stock mapping: USRFLASH and its marker kept   ok
+smk owner: ... and at the next boot (ours now)                                        ok
+smk owner: first write into USRFLASH: the marker sector erased, once                  ok
+smk owner: ... and only once                                                          ok
+smk owner: the stock layout checked: its settings' magic, each preset's head and erased tail ok
+smk owner: the marker over our samples (an older build): released at boot, the samples kept ok
+smk owner: no marker: the marker sector never erased                                  ok
+smk owner: nothing written outside FL_DATA's objects, the voice bank and the tag      ok
+smk owner: FMini-1 preset slot with our record under another tag: erased; a sample there kept ok
+   rc=0
+== smk_midi_out
+smk_midi_out_test: ok
+   rc=0
+== pkg fmini-1-smk37-2.7.0
+smk pkg: identity SMK-37 Pro_900, 20 blocks, CRCs ok                            ok
+smk pkg: flash.bin 0x9d000 B (stock PRCT 0x9D000)                               ok
+smk pkg: app.bin, cfg_tool.bin first                                            ok
+smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR)    ok
+smk pkg: head present (never written by the loader, checked against the device) ok
+   rc=0
+== pkg fmini-1-smk37-2.7.0-ble
+smk pkg: identity SMK-37 Pro_900, 20 blocks, CRCs ok                            ok
+smk pkg: flash.bin 0x9d000 B (stock PRCT 0x9D000)                               ok
+smk pkg: app.bin, cfg_tool.bin first                                            ok
+smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR)    ok
+smk pkg: head present (never written by the loader, checked against the device) ok
+   rc=0
+== pkg elite
+smk pkg: identity SMK-37 Elite_900, 20 blocks, CRCs ok                          ok
+smk pkg: flash.bin 0x9d000 B (stock PRCT 0x9D000)                               ok
+smk pkg: app.bin, cfg_tool.bin first                                            ok
+smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR)    ok
+smk pkg: head present (never written by the loader, checked against the device) ok
+   rc=0
+== pkg mke
+smk pkg: identity MKE-P37_900, 20 blocks, CRCs ok                               ok
+smk pkg: flash.bin 0x9d000 B (stock PRCT 0x9D000)                               ok
+smk pkg: app.bin, cfg_tool.bin first                                            ok
+smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR)    ok
+smk pkg: head present (never written by the loader, checked against the device) ok
+   rc=0
+== ota fmini-1-smk37-2.7.0
+handshake answered                                   ok
+identity frame is SMK-37 Pro_900                     ok
+session commits (flash.bin exactly 0x9D000)          ok
+headers + loader + confirm, no head reads            ok
+staged body == the package's loader                  ok
+LOADER.BIN head CRC                                  ok
+record at the area end - 256 == RAM record           ok
+parm identity ota-SMK-37 Pro_016, zero to +0x27      ok
+record CRC / type / magic / ota_addr                 ok
+nothing written outside the staging area             ok
+boot cleanup erases the area                         ok
+second boot: nothing to do                           ok
+another board's size (0x93000): -15, no commit, no erase ok
+host gone -> no commit, area clean                   ok
+no 'success' -> -13, no commit, area clean           ok
+   rc=0
+== ota fmini-1-smk37-2.7.0-ble
+handshake answered                                   ok
+identity frame is SMK-37 Pro_900                     ok
+session commits (flash.bin exactly 0x9D000)          ok
+headers + loader + confirm, no head reads            ok
+staged body == the package's loader                  ok
+LOADER.BIN head CRC                                  ok
+record at the area end - 256 == RAM record           ok
+parm identity ota-SMK-37 Pro_016, zero to +0x27      ok
+record CRC / type / magic / ota_addr                 ok
+nothing written outside the staging area             ok
+boot cleanup erases the area                         ok
+second boot: nothing to do                           ok
+another board's size (0x93000): -15, no commit, no erase ok
+host gone -> no commit, area clean                   ok
+no 'success' -> -13, no commit, area clean           ok
+   rc=0
+== fmini_app (screens, FM-1 build)
+fmini_app_test: ok
+   rc=0
+== fmini_bank_test
+fmini_bank: every slot's record is well formed and fits the slot ok
+fmini_bank: every slot has a name of 1..12 characters ok
+fmini_bank: slot 0 is MINI LEAD ok
+fmini_bank: slot 0's patch is the factory patch ok
+fmini_bank: slot 0's extras are the factory extras ok
+fmini_bank: past the factory slots is INIT ok
+fmini_bank: INIT has a patch ok
+fmini_bank: INIT: a saw on oscillator 1 at full, the others off, no detune ok
+fmini_bank: INIT: no arpeggiator, LFO, effects or modulation ok
+fmini_bank: INIT: cutoff open, sustain full, no filter envelope, no sends ok
+fmini_bank: the RAM name list: slot 0 and the last slots ok
+fmini_bank: a turned slot is not loaded at once ok
+fmini_bank: still turning (30 ms since the last change): not loaded ok
+fmini_bank: still for 50 ms: the slot loads ok
+   rc=0
+== fmini_fx_test
+fx: stereo: the tail's left and right are not alike (|r| < 0.6)                                      ok
+fx: a real tail: not silent, not absurdly loud (rms 300 .. 60000 after 1 s)                          ok
+fx: stereo: the tail's left and right are not alike (|r| < 0.6)                                      ok
+fx: a real tail: not silent, not absurdly loud (rms 300 .. 60000 after 1 s)                          ok
+fx: stereo: the tail's left and right are not alike (|r| < 0.6)                                      ok
+fx: a real tail: not silent, not absurdly loud (rms 300 .. 60000 after 1 s)                          ok
+fx: stereo: the tail's left and right are not alike (|r| < 0.6)                                      ok
+fx: a real tail: not silent, not absurdly loud (rms 300 .. 60000 after 1 s)                          ok
+fx: stereo: the tail's left and right are not alike (|r| < 0.6)                                      ok
+fx: a real tail: not silent, not absurdly loud (rms 300 .. 60000 after 1 s)                          ok
+fx: echo at TIME, then a second at 2 TIME, quieter                                                   ok
+fx: echo at TIME, then a second at 2 TIME, quieter                                                   ok
+fx: echo at TIME, then a second at 2 TIME, quieter                                                   ok
+fx: P-PONG: the first echo is on the left (at TIME), the second on the right (2 TIME), the third left again ok
+fx: MULTI: four taps at T/4 T/2 3T/4 T, left and right unlike                                        ok
+fx: SLAP: one short echo at 30 ms + TIME / 10, the repeat much smaller                               ok
+fx: REVERSE: a swell (noise rising over 150 ms) comes back as a fade (loud at T + 50 .. 125 ms, 6 x quieter at T + 150 .. 200) ok
+fx: all seven types at FEEDBACK 127 after 3 s of loud square sends: bounded                          ok
+fx: ..and the repeats fall away (no type sustains or grows)                                          ok
+fx: TIME turned (+20 twice) while it rings: no click (the delay glides)                              ok
+fx: CHORUS: stereo: left and right differ on noise (|r| < 0.97) and it is about as loud as the send (0.3 .. 1.6) ok
+fx: CHORUS: DEPTH 0 leaves a pure delayed tone, DEPTH 127 modulates it (sidebands: the carrier weakens) ok
+fx: CHORUS: stereo: left and right differ on noise (|r| < 0.97) and it is about as loud as the send (0.3 .. 1.6) ok
+fx: CHORUS: DEPTH 0 leaves a pure delayed tone, DEPTH 127 modulates it (sidebands: the carrier weakens) ok
+fx: CHORUS: stereo: left and right differ on noise (|r| < 0.97) and it is about as loud as the send (0.3 .. 1.6) ok
+fx: CHORUS: DEPTH 0 leaves a pure delayed tone, DEPTH 127 modulates it (sidebands: the carrier weakens) ok
+fx: TUBE: as loud as SOFT within 6 dB, with real harmonics, and not SOFT's spectrum                  ok
+fx: OUTPUT: 32 is half of 64, 127 about twice                                                        ok
+fx: corners: the tails fall (28-31 s quieter than 5-8 s) - nothing sustains or grows                 ok
+fx: a type change while the tail rings: no click (no step in the next second over 3x the biggest step before it) ok
+fx: REVERB MIX 0 (and a silent send): off, no output, nothing running                                ok
+fx: ..and back on from MIX 0: it runs again                                                          ok
+fx: cost: no type more than 4x HALL's                                                                ok
+fmini_fx_test: ok
+   rc=0

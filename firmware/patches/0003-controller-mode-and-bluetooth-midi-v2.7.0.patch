@@ -1,0 +1,675 @@
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/CREDITS.md v3/CREDITS.md
+--- a/CREDITS.md	2026-12-06 19:14:55.581245899 -0300
++++ b/CREDITS.md	2026-12-07 16:16:30.627681124 -0300
+@@ -41,3 +41,13 @@
+ The SMK-37 browser emulator's panel (web/emu/smk/index.html: the keyboard's drawing, its finishes and controls) is adapted from
+ the simulator of [Felucca SMK](https://github.com/ChanceTheMaker/felucca-smk) by Chance Roth
+ ([ChanceTheMaker](https://github.com/ChanceTheMaker)), GPL-3.0; here it runs FMini-1 (web/emu/felucca_web.c built with BOARD_SMK37).
++
++## Mini Lead Neon Violet Edition: MIDI mode and Bluetooth MIDI (SMK-37 Pro)
++
++The arrangement of the Bluetooth MIDI radio (the stack's platform hooks, the stock supply order at cold start, the main
++loop's poll; `firmware/src/fmini_radio.h`, `firmware/hal/fmini_radio_power.h`) follows
++[SMKSYNTH](https://github.com/4t59m4f784-creator/SMKSYNTH) 1.4.3 (`smk_radio_native.h`, `smk_radio_power.h`, GPL-3.0-only;
++zvenson / Marcus Padrini, with the supply code by Charles Vestal and Leo Kuroshita). The BLE stack itself is
++[fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal and its [felucca-bsp](https://github.com/hugelton/felucca-bsp)
++by Leo Kuroshita (MPL-2.0, with Apache-2.0 data files from JieLi's AC79 SDK): it is built from a pinned checkout
++(`tools/build.py --wireless-base`) and is not copied into this tree.
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/SMK37.md v3/SMK37.md
+--- a/SMK37.md	2026-12-06 19:14:55.583282232 -0300
++++ b/SMK37.md	2026-12-07 16:16:30.643519263 -0300
+@@ -71,6 +71,14 @@
+ The TRS output follows the fm1-to-smk37 kit's driver pattern (UART1 TX on PC7) and has not been tried on a unit. The
+ jack is said to be type A; if a synth does not answer, try a type B adapter.
+ 
++## MIDI mode and Bluetooth MIDI (Mini Lead Neon Violet Edition, 2.7.0)
++
++GLOBAL > MIDI SETTINGS > MODE: SYNTH (the default at every power-on) or MIDI. In MIDI mode the synth is silent (the DAC
++and the USB audio input) and the keys, pads, knobs and faders only send MIDI (USB and TRS as MIDI OUT says); the foot
++of the screen says MIDI. BLUETOOTH (the line under MODE) works in MIDI mode only and only in the package built with
++`--wireless-base` (`fmini-1-smk37-<version>-ble.fwsc`, experimental): "MINI LEAD", Bluetooth MIDI out to a computer or
++a phone; what arrives from the link is read and dropped. Wi-Fi RTP-MIDI is not in this build. Not tested on a unit.
++
+ ## Build
+ 
+ See [BUILDING.md](BUILDING.md) for the toolchain.
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/app.ld v3/firmware/app.ld
+--- a/firmware/app.ld	2026-12-06 19:14:55.747893939 -0300
++++ b/firmware/app.ld	2026-12-07 06:01:59.720701237 -0300
+@@ -5,18 +5,18 @@
+  * 0x01C00000..0x01C06000 holds .ram_text (code that must run while the flash
+  * is busy: the flash driver), then .c1_text (the second core's waiting loop, hal/fm1_cpu1.h: an idle core 1 never
+  * fetches from the flash); 0x01C06000..0x01C08000 stays for RAM-run debug.
+- * RAM  : .data/.bss (72 KiB): what the audio and key-scan interrupts touch, small variables
++ * RAM  : .data/.bss (80 KiB): what the audio and key-scan interrupts touch, small variables
+  * POOL : big zero-initialised buffers (FX lines, canvases, the parts' engine memory, the main loop's work
+  *        buffers), section .pool. The same SRAM: the RAM / POOL boundary only splits the budget (1.5: 96 / 336
+- *        KiB -> 72 / 360 KiB); tools/build.py reads both lengths from here
++ *        KiB -> 72 / 360 KiB -> 80 / 352 KiB for Mini Lead's MIDI mode and Bluetooth); tools/build.py reads both lengths from here
+  * STACKS with 256-byte guard bands; NOINIT survives resets and UBOOT entry.
+  * 0x01C7FD50.. is reserved: boot_info, boot-state mailbox, vector table. */
+ MEMORY
+ {
+     XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8DFBC
+     RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0x6000
+-    RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 72K
+-    POOL   (rw)  : ORIGIN = 0x01C1A000, LENGTH = 0x5A000
++    RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 80K
++    POOL   (rw)  : ORIGIN = 0x01C1C000, LENGTH = 0x58000
+     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
+ }
+ SECTIONS
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/hal/fm1_irq.h v3/firmware/hal/fm1_irq.h
+--- a/firmware/hal/fm1_irq.h	2026-12-06 19:14:55.754363987 -0300
++++ b/firmware/hal/fm1_irq.h	2026-12-07 06:05:53.117603765 -0300
+@@ -84,6 +84,9 @@
+     FM1_ICFG(n) = (FM1_ICFG(n) & ~(0xFu << sh)) | ((((prio & 7u) << 1) | 1u) << sh);
+ }
+ static void fm1_irq_mask(uint32_t n) { FM1_ICFG(n) &= ~(1u << ((n & 7u) * 4u)); }
++#ifdef FMINI_BLE
++static void fm1_irq_unmask(uint32_t n) { FM1_ICFG(n) |= 1u << ((n & 7u) * 4u); }   /* (the radio's interrupts, fmini_radio.h) */
++#endif
+ 
+ static void fm1_irq_enable_all(void)
+ {
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/hal/fmini_radio_power.h v3/firmware/hal/fmini_radio_power.h
+--- a/firmware/hal/fmini_radio_power.h	1969-12-31 21:00:00.000000000 -0300
++++ b/firmware/hal/fmini_radio_power.h	2026-12-07 06:05:53.103071184 -0300
+@@ -0,0 +1,69 @@
++/* SPDX-License-Identifier: GPL-3.0-only
++ * Copyright (C) 2026 Charles Vestal and Leo Kuroshita.
++ * Copied unchanged in substance from SMKSYNTH 1.4.3 (firmware/hal/smk_radio_power.h, GPL-3.0-only), which adapted it
++ * from felucca-bsp bf64799, fm1_sys.h. Used by the Bluetooth MIDI build (fmini_radio.h) only. */
++#pragma once
++#include "fm1_time.h"
++#define FM1_P3_ANA_CON6 0x06u
++#define FM1_P3_ANA_CON9 0x09u
++static uint32_t fm1_vdc14(void) { return fm1_p33_read(FM1_P3_ANA_CON6) & 7u; }
++static void fm1_vdc14_raise(uint32_t level)
++{
++    uint32_t v = fm1_vdc14();
++    while (v < level && v < 7u) {
++        v++;
++        fm1_p33_write(FM1_P3_ANA_CON6, (uint8_t)((fm1_p33_read(FM1_P3_ANA_CON6) & ~7u) | v));
++        fm1_delay_us(100);
++    }
++}
++static uint32_t fm1_sysvdd(void) { return fm1_p33_read(FM1_P3_ANA_CON9) & 15u; }
++static void fm1_sysvdd_raise(uint32_t level)
++{
++    uint32_t v = fm1_sysvdd();
++    while (v < level && v < 15u) {
++        v++;
++        fm1_p33_write(FM1_P3_ANA_CON9, (uint8_t)((fm1_p33_read(FM1_P3_ANA_CON9) & ~15u) | v));
++        fm1_delay_us(100);
++    }
++}
++
++/* ----------------------------------------------------- the power setup --- */
++/* The rest of M-VAVE's power setup (V15's __hw_power_init, the SDK's cpu.a power_hw.c read with llvm-dis: its
++ * power_dcdc_ldo_config and the writes after it). The boot loaders leave the 1.3 V supply on its linear regulator
++ * (P3_ANA_CON0 bit 2) and the DC-DC (bit 3) off; V15 moves it onto the DC-DC and tunes it (ANA_CON7 0xA5, ANA_CON8
++ * 0x96), sets VDDIOM 4 (3.2 V), and puts the WiFi 1.2 V regulator on automatic (WLDO12_AUTO 0xC0). The always-on P33
++ * keeps them across a reset, so an FM-1 that last ran V15 has them and one that has not lacks them: on an FM-1
++ * (2026-10-23) WiFi heard far less without them (scans empty, 1-4 frames a second against 12-21). The order is the
++ * SDK's: the regulator on, 1 ms, the DC-DC on, 1 ms, the regulator off, 1 ms; then the tuning. Not taken: the sleep
++ * path's settings (low-voltage detect, wake-up pins, the low-power timers). After fm1_vdc14_raise / fm1_sysvdd_raise
++ * (VDC14 and SYSVDD are part of the same setup). Returns 1 if the DC-DC was off (and is on now), 0 if it was on. */
++#define FM1_P3_ANA_CON0 0x00u                   /* bit 2 LDO13_EN, bit 3 DCDC13_EN, bit 7 RC_250k_EN */
++#define FM1_P3_ANA_CON1 0x01u
++#define FM1_P3_ANA_CON2 0x02u                   /* bit 6 VDDOK_DIS */
++#define FM1_P3_ANA_CON5 0x05u                   /* [3:0] VDDIOM, [5:4] VDDIOW, [7:6] VDDIO drive */
++#define FM1_P3_ANA_CON7 0x07u                   /* the DC-DC's bias, duty, oscillator */
++#define FM1_P3_ANA_CON8 0x08u                   /* the DC-DC's V2I, current sense, comparator, zero, ramp */
++#define FM1_P3_ANA_KEEP 0x16u
++#define FM1_P3_WLDO12_AUTO 0x74u
++static int fm1_power_stock(void)
++{
++    int moved = 0;
++    if (!(fm1_p33_read(FM1_P3_ANA_CON0) & 0x08u)) {
++        fm1_p33_or(FM1_P3_ANA_CON0, 0x04u);             /* the regulator on (it is) */
++        fm1_delay_us(1000);
++        fm1_p33_or(FM1_P3_ANA_CON0, 0x08u);             /* the DC-DC on beside it */
++        fm1_delay_us(1000);
++        fm1_p33_and(FM1_P3_ANA_CON0, (uint8_t)~0x04u);  /* the regulator off */
++        fm1_delay_us(1000);
++        moved = 1;
++    }
++    fm1_p33_write(FM1_P3_ANA_CON1, 0x20u);
++    fm1_p33_write(FM1_P3_ANA_CON7, 0xA5u);
++    fm1_p33_write(FM1_P3_ANA_CON8, 0x96u);
++    fm1_p33_write(FM1_P3_ANA_CON5, (uint8_t)((fm1_p33_read(FM1_P3_ANA_CON5) & 0xC0u) | 4u));   /* VDDIOM 4, VDDIOW 0 */
++    fm1_p33_or(FM1_P3_ANA_CON0, 0x80u);
++    fm1_p33_and(FM1_P3_ANA_KEEP, 0xC0u);
++    fm1_p33_or(FM1_P3_ANA_CON2, 0x40u);
++    fm1_p33_write(FM1_P3_WLDO12_AUTO, 0xC0u);
++    return moved;
++}
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/audio.c v3/firmware/src/audio.c
+--- a/firmware/src/audio.c	2026-12-06 19:14:55.755775516 -0300
++++ b/firmware/src/audio.c	2026-12-07 06:00:32.219039403 -0300
+@@ -28,6 +28,11 @@
+ {
+     uint32_t i;
+     mix_block(out, n);
++#if BOARD_SMK37
++    if (smk_ctrl)                                       /* MIDI mode (smk_midi_out.c): the synth is silent, on the DAC and USB audio */
++        for (i = 0; i < 2u * n; i++)
++            out[i] = 0;
++#endif
+ #if FELUCCA_UAC
+     uac_tap(out, n);                                    /* the USB audio input: the same master output */
+ #endif
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/core.h v3/firmware/src/core.h
+--- a/firmware/src/core.h	2026-12-06 19:16:26.766155322 -0300
++++ b/firmware/src/core.h	2026-12-07 06:01:14.728083485 -0300
+@@ -19,9 +19,9 @@
+ /* FMini-1 firmware version: the one the device shows and INFO reports (tag 0x49). Bump it on every firmware change.
+  * One number for the FM-1 and the SMK-37 builds: one release carries the four packages. */
+ #define FMINI_VER_MAJ 2u
+-#define FMINI_VER_MIN 6u
+-#define FMINI_VER_PATCH 9u
+-#define FMINI_VERSION "v2.6.9"
++#define FMINI_VER_MIN 7u
++#define FMINI_VER_PATCH 0u
++#define FMINI_VERSION "v2.7.0"
+ extern volatile uint8_t fm_vel_sens;   /* seq.c: the preset's VELOCITY SENS. (2.5.5): 0 OFF, the sound at 127 whatever the
+                                          * velocity (MIDI OUT keeps it); 1 ON, the velocity is the loudness (FMini-1) */
+ extern volatile uint8_t fm_bend_mode;   /* seq.c: the PITCH BEND range of the preset, 0 +-2, 1 +-12, 2 +2 -12, 3 +2 -24 (FMini-1) */
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/felucca.c v3/firmware/src/felucca.c
+--- a/firmware/src/felucca.c	2026-12-06 19:14:55.756294535 -0300
++++ b/firmware/src/felucca.c	2026-12-07 06:01:02.643932180 -0300
+@@ -146,5 +146,6 @@
+ #include "console.c"
+ #endif
+ #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
++#include "fmini_ble.h"          /* Bluetooth MIDI in MIDI mode (FMINI_BLE) */
+ #include "fmini_app.c"
+ #include "main.c"
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/fmini_app.c v3/firmware/src/fmini_app.c
+--- a/firmware/src/fmini_app.c	2026-12-06 19:16:13.799957744 -0300
++++ b/firmware/src/fmini_app.c	2026-12-07 06:04:04.102521585 -0300
+@@ -1045,7 +1045,9 @@
+ static const char *const FA_CLK[3] = {"OFF", "USB", "TRS"};
+ #if BOARD_SMK37
+ #define FA_NCLK 2u                                        /* SMK-37: OFF, USB (no MIDI IN on its jack) */
+-#define FA_MS_N 6u                                        /* MIDI SETTINGS' lines */
++#define FA_MS_N 8u                                        /* MIDI SETTINGS' lines */
++#define FA_MS_MODE 6u                                     /* MODE: SYNTH / MIDI (the controller) */
++#define FA_MS_BT 7u                                       /* BLUETOOTH: MIDI mode only */
+ #define FA_MS_CC 3u                                       /* MIDI IN CC */
+ #define FA_MS_CLK 4u
+ #define FA_MS_MON 5u                                      /* MIDI IN MONITOR */
+@@ -1576,17 +1578,19 @@
+     } else if (fa_gl == 4u) {                             /* MIDI SETTINGS: the MIDI options, one folder down */
+         fa_frame("MIDI SETTINGS");
+ #if BOARD_SMK37
+-        fa_line(62, "MIDI OUT", FA_OUT[smk_out_mode % 3u], fa_gl_row == 0u);
++        fa_line(56, "MIDI OUT", FA_OUT[smk_out_mode % 3u], fa_gl_row == 0u);
+         fmt_int(b, (int32_t)(smk_out_ch & 15u) + 1);
+-        fa_line(79, "MIDI OUT CH", b, fa_gl_row == 1u);
++        fa_line(72, "MIDI OUT CH", b, fa_gl_row == 1u);
+         if (fm_midi_ch)
+             fmt_int(b, fm_midi_ch);
+         else
+             str_cpy(b, "ANY", 4);
+-        fa_line(96, "MIDI IN CH", b, fa_gl_row == 2u);
+-        fa_line(113, "MIDI IN CC", ">", fa_gl_row == 3u);
+-        fa_line(130, "MIDI CLOCK", FA_CLK[fa_clk], fa_gl_row == 4u);
+-        fa_line(147, "MIDI IN MONITOR", ">", fa_gl_row == 5u);
++        fa_line(88, "MIDI IN CH", b, fa_gl_row == 2u);
++        fa_line(104, "MIDI IN CC", ">", fa_gl_row == 3u);
++        fa_line(120, "MIDI CLOCK", FA_CLK[fa_clk], fa_gl_row == 4u);
++        fa_line(136, "MIDI IN MONITOR", ">", fa_gl_row == 5u);
++        fa_line(152, "MODE", smk_ctrl ? "MIDI" : "SYNTH", fa_gl_row == FA_MS_MODE);
++        fa_line(168, "BLUETOOTH", !FMINI_BLE ? "N/A" : !smk_ctrl ? "MIDI MODE" : fb_state() == FB_LINK ? "LINKED" : fb_state() == FB_ADV ? "WAITING" : fb_state() == FB_FAIL ? "ERROR" : "OFF", fa_gl_row == FA_MS_BT);
+ #else
+         fa_line(62, "MIDI IN", FA_SRC[fm_midi_src == 3u ? 2u : fm_midi_src & 1u], fa_gl_row == 0u);
+         if (fm_midi_ch)
+@@ -1822,6 +1826,10 @@
+         fa_ltext(14, 214, &AF_N, b, FA_OR);
+         fa_ltext(14 + w + 6, 214, &AF_N, nm, FA_CR);
+         fa_battery(226, 227);
++        if (smk_ctrl) {                                      /* MIDI mode: the synth is silent; the tag says so (BT when linked) */
++            const char *tg = fb_state() == FB_LINK ? "MIDI BT" : "MIDI";
++            fa_ltext(212 - text_w(&AF_X, tg), 218, &AF_X, tg, fb_state() == FB_LINK ? FA_OR : FA_MU);
++        }
+     }
+     if (fb_rs_state() == FB_RS_ASK || fb_rs == FB_RS_OK)
+         fa_restore_dialog();                              /* the restore question / its progress: over everything */
+@@ -1898,6 +1906,7 @@
+     for (i = 0; i < NSTEP; i++)
+         h = (h ^ (uint32_t)(t->step[i].n ? t->step[i].note[0] : 0u)) * 16777619u;
+     h = (h ^ fa_batt()) * 16777619u;                         /* the battery icon */
++    h = (h ^ (uint32_t)smk_ctrl << 3 ^ fb_state() << 5 ^ (uint32_t)fb_want << 8) * 16777619u;   /* MIDI mode and Bluetooth tags */
+     return (h ^ t->preset) * 16777619u;
+ }
+ 
+@@ -2943,6 +2952,14 @@
+                     fm_midi_ch = (uint8_t)clamp((int32_t)fm_midi_ch + (s > 0 ? 1 : -1), 0, 16);
+                     panic_req |= 1u;
+                     fa_cfg_dirty = 1;
++                } else if (fa_gl_row == FA_MS_MODE) {       /* MODE: SYNTH / MIDI (not saved: the keyboard starts as a synth) */
++                    smk_ctrl = (uint8_t)(s > 0 ? 1u : 0u);
++                    if (!smk_ctrl)
++                        fb_want = 0;                       /* (the radio stays off in SYNTH) */
++                    panic_req = (1u << NTRK) - 1u;          /* no note may hang across the switch */
++                } else if (fa_gl_row == FA_MS_BT) {         /* BLUETOOTH: OFF / ON, MIDI mode only */
++                    if (smk_ctrl && FMINI_BLE)
++                        fb_want = (uint8_t)(s > 0 ? 1u : 0u);
+                 } else
+ #else
+                 if (fa_gl_row == 0u) {
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/fmini_ble.h v3/firmware/src/fmini_ble.h
+--- a/firmware/src/fmini_ble.h	1969-12-31 21:00:00.000000000 -0300
++++ b/firmware/src/fmini_ble.h	2026-12-07 06:06:05.489541347 -0300
+@@ -0,0 +1,25 @@
++/* SPDX-License-Identifier: GPL-3.0-only */
++/* Mini Lead Neon Violet Edition: Bluetooth MIDI in MIDI mode (the controller).
++ * FMINI_BLE 0: no radio in this build; the BLUETOOTH line says so and nothing is started.
++ * Only the SMK-37 has MIDI mode (smk_midi_out.c); on the FM-1 these are inert. */
++#ifndef FMINI_BLE
++#define FMINI_BLE 0
++#endif
++enum { FB_OFF = 0, FB_ADV = 1, FB_LINK = 2, FB_FAIL = 3 };
++static uint8_t fb_want;                               /* BLUETOOTH line: 0 OFF, 1 ON (only in MIDI mode) */
++#if !BOARD_SMK37
++static const uint8_t smk_ctrl = 0;
++static uint32_t fb_state(void) { return FB_OFF; }
++static void fmini_ble_poll(void) {}
++#elif FMINI_BLE
++#include "fmini_radio.h"
++#else
++static uint32_t fb_state(void) { return FB_OFF; }
++static void fmini_ble_poll(void)
++{
++    uint32_t p;
++    smk_ble_on = 0;
++    while (smk_ble_take(&p)) {
++    }
++}
++#endif
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/fmini_radio.h v3/firmware/src/fmini_radio.h
+--- a/firmware/src/fmini_radio.h	1969-12-31 21:00:00.000000000 -0300
++++ b/firmware/src/fmini_radio.h	2026-12-07 16:12:56.159502571 -0300
+@@ -0,0 +1,153 @@
++/* SPDX-License-Identifier: GPL-3.0-only */
++/* Bluetooth MIDI for Mini Lead (FMINI_BLE=1, SMK-37 Pro): the pinned fm1-base's own BLE stack (no Wi-Fi), in the one unit.
++ * The arrangement follows SMKSYNTH 1.4.3's firmware/src/smk_radio_native.h (GPL-3.0-only, zvenson / Marcus Padrini,
++ * on fm1-base by Charles Vestal and the Felucca BSP by Leo Kuroshita): the stack's platform hooks, the supply
++ * sequence at cold start, and the main loop's poll. Here it is MIDI out only and in MIDI mode only: the controller
++ * sends its notes, wheels, pads, knobs and faders; what arrives from the link is read and dropped. The stack's own
++ * files (MPL-2.0 / Apache-2.0 / GPL-3.0-only OR MPL-2.0) stay in the fm1-base checkout and are not copied here. */
++#include "fmini_radio_power.h"
++#include "fm1_clock.h"
++#define FM1B_BLE 1
++#define FM1B_BLE_OWN 1
++#define FM1B_WIFI 0
++#define BLE_DIAG 0
++#define PLAT_SMK37 1
++#define APP_BLE_STORE
++#define BLE_DEVICE_NAME "MINI LEAD"
++#define BLE_NAME_HEX 0
++/* plat.h names the panel's buttons and encoders as panel.c does: its copies are renamed for the length of the include */
++#define B_FX PL_B_FX
++#define B_SEL PL_B_SEL
++#define B_ENV PL_B_ENV
++#define B_LFO PL_B_LFO
++#define B_EDIT PL_B_EDIT
++#define B_GLO PL_B_GLO
++#define B_HOME PL_B_HOME
++#define B_SAVE PL_B_SAVE
++#define B_ARP PL_B_ARP
++#define B_SEQ PL_B_SEQ
++#define B_PLAY PL_B_PLAY
++#define B_REC PL_B_REC
++#define B_OCTDN PL_B_OCTDN
++#define B_OCTUP PL_B_OCTUP
++#define B_KBANK PL_B_KBANK
++#define B_FBANK PL_B_FBANK
++#define B_LEFT PL_B_LEFT
++#define B_RIGHT PL_B_RIGHT
++#define NB PL_NB
++#define EN_SELECT PL_EN_SELECT
++#define EN_ALGO PL_EN_ALGO
++#define EN_PRESET PL_EN_PRESET
++#define EN_K1 PL_EN_K1
++#define EN_K2 PL_EN_K2
++#define EN_K3 PL_EN_K3
++#define EN_K4 PL_EN_K4
++#define NE PL_NE
++#pragma push_macro("NKEYS")
++#undef NKEYS
++#define clamp pl_clamp
++#include "plat.h"
++#undef B_FX
++#undef B_SEL
++#undef B_ENV
++#undef B_LFO
++#undef B_EDIT
++#undef B_GLO
++#undef B_HOME
++#undef B_SAVE
++#undef B_ARP
++#undef B_SEQ
++#undef B_PLAY
++#undef B_REC
++#undef B_OCTDN
++#undef B_OCTUP
++#undef B_KBANK
++#undef B_FBANK
++#undef B_LEFT
++#undef B_RIGHT
++#undef NB
++#undef EN_SELECT
++#undef EN_ALGO
++#undef EN_PRESET
++#undef EN_K1
++#undef EN_K2
++#undef EN_K3
++#undef EN_K4
++#undef NE
++#undef NKEYS
++#pragma pop_macro("NKEYS")
++#undef clamp
++
++uint32_t plat_ticks24(void) { return fm1_ticks(); }
++uint32_t plat_ms(void) { return fm1_ms; }
++static uint32_t fm1_uptime_ms(void) { return fm1_ms; }
++const uint8_t *plat_chip_uid(void) { return 0; }
++uint32_t plat_midi_count(int port, int out) { (void)port; (void)out; return 0; }
++uint32_t plat_midi_ago(int port, int out) { (void)port; (void)out; return 0; }
++int app_ble_load(struct plat_ble_rec *record) { (void)record; return 0; }     /* (the radio calibrates at each start) */
++int app_ble_save(const struct plat_ble_rec *record) { (void)record; return 0; }
++
++#include "plat_lock.c"
++#include "radio.c"
++
++static uint8_t fb_rails, fb_active, fb_running;
++
++/* cold start, before the guards: the stock firmware's supply order (as SMKSYNTH's Wireless MIDI) */
++static void fmini_radio_power(void)
++{
++    uint32_t state = plat_lock();
++    for (unsigned attempt = 0; attempt < 3; attempt++) {
++        fm1_vdc14_raise(7);
++        fm1_sysvdd_raise(15);
++        if (fm1_vdc14() == 7 && fm1_sysvdd() == 15)
++            break;
++    }
++    fm1_power_stock();
++    fb_rails = fm1_vdc14() == 7 && fm1_sysvdd() == 15 && fm1_clock_stock() >= 0;
++    plat_unlock(state);
++}
++
++static uint32_t fb_state(void)
++{
++    if (!fb_active)
++        return fb_want && smk_ctrl && !fb_rails ? FB_FAIL : FB_OFF;
++    return plat_ble_connected() ? FB_LINK : FB_ADV;
++}
++
++static void fb_stop(void)
++{
++    if (!fb_active)
++        return;
++    smk_ble_on = 0;
++    smk_ble_flush();
++    plat_ble_enable(0);
++    ble_poll();
++    fb_running = 0;
++    fb_active = 0;
++    radio_clean_exit();
++}
++
++static void fmini_ble_poll(void)
++{
++    uint32_t pkt, from;
++    if (!smk_ctrl || !fb_want || !fb_rails || usb.ota_req || usb.uboot_req) {   /* (an update takes the radio down first) */
++        fb_stop();
++        return;
++    }
++    if (!fb_active) {
++        plat_ble_enable(0);
++        fb_active = 1;
++    }
++    if (!fb_running) {
++        plat_ble_enable(1);
++        plat_ble_start();
++        fb_running = 1;
++    }
++    ble_poll();
++    for (unsigned i = 0; i < 16u && ble_midi_in(&pkt, &from); i++) {}           /* what arrives is read and dropped */
++    smk_ble_on = plat_ble_connected() ? 1u : 0u;                                /* the audio ISR queues only to a link */
++    if (!smk_ble_on)
++        smk_ble_flush();
++    while (smk_ble_on && ble_midi_out_room(TO_BLE_HOST) && smk_ble_take(&pkt))
++        ble_midi_tap(pkt, TO_BLE_HOST);
++}
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/main.c v3/firmware/src/main.c
+--- a/firmware/src/main.c	2026-12-06 19:14:55.756733636 -0300
++++ b/firmware/src/main.c	2026-12-07 06:06:11.478471179 -0300
+@@ -446,6 +446,7 @@
+         smk_faders();
+         smk_wheels();
+         sus_poll();                                     /* the sustain pedal's jack (seq.c) */
++        fmini_ble_poll();                               /* Bluetooth MIDI (fmini_ble.h) */
+         padled_flush();                                 /* the pads' colours, between LCD transfers */
+ #endif
+         UI_DRAW();
+@@ -504,6 +505,9 @@
+         *d = *s;                                /* the second core's waiting loop (hal/fm1_cpu1.h) */
+ #endif
+     fm1_mailbox_clear();
++#if FMINI_BLE && BOARD_SMK37
++    fmini_radio_power();                        /* the stock supply order, once, before the guards (fmini_radio.h) */
++#endif
+     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
+     fm1_boot.p3_rst = (uint8_t)p3;
+     fm1_boot.rst_src = src;
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/smk_midi_out.c v3/firmware/src/smk_midi_out.c
+--- a/firmware/src/smk_midi_out.c	2026-12-06 19:14:55.757144290 -0300
++++ b/firmware/src/smk_midi_out.c	2026-12-07 16:13:39.453967230 -0300
+@@ -64,6 +64,35 @@
+     smk_out_cc(SMK_CC_KNOB0 + enc, (uint32_t)v);
+ }
+ 
++/* MODE (GLOBAL > MIDI SETTINGS): SYNTH (0) or MIDI (1, the controller: the synth is silent, the keys, pads, knobs and faders
++ * only send MIDI). BLUETOOTH works in MIDI mode only (its radio power sequence is not safe for the audio, see fmini_ble.h).
++ * The Bluetooth MIDI ring carries the same USB-MIDI packets as midi_out_event, drained by the main loop (fmini_ble.h). */
++static volatile uint8_t smk_ctrl;
++static volatile uint8_t smk_ble_on;                   /* the radio is up and asked for packets */
++#define BLE_RING 32u
++static volatile uint32_t ble_q[BLE_RING];
++static volatile uint32_t ble_w, ble_r;
++static void smk_ble_put(uint32_t pkt)                 /* midi_out_event: the audio ISR (the only producer) */
++{
++    uint32_t w = ble_w;
++    if (!smk_ble_on || w - ble_r >= BLE_RING)
++        return;                                       /* (a full ring drops the message whole) */
++    ble_q[w % BLE_RING] = pkt;
++    __asm__ volatile("" ::: "memory");
++    ble_w = w + 1u;
++}
++static int smk_ble_take(uint32_t *pkt)                /* the main loop (the only consumer) */
++{
++    uint32_t r = ble_r;
++    if (r == ble_w)
++        return 0;
++    *pkt = ble_q[r % BLE_RING];
++    __asm__ volatile("" ::: "memory");
++    ble_r = r + 1u;
++    return 1;
++}
++static void smk_ble_flush(void) { ble_r = ble_w; }
++
+ #define TRS_RING 256u
+ static volatile uint8_t trs_ring[TRS_RING];
+ static volatile uint32_t trs_w, trs_r;               /* the producer (midi_out_event) / the consumer (TIMER5) */
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/firmware/src/usb.c v3/firmware/src/usb.c
+--- a/firmware/src/usb.c	2026-12-06 19:14:55.757734117 -0300
++++ b/firmware/src/usb.c	2026-12-07 06:00:20.541660661 -0300
+@@ -232,6 +232,7 @@
+ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
+ {
+ #if BOARD_SMK37 && !defined(FELUCCA_LOADER)
++    smk_ble_put(pkt);                               /* Bluetooth MIDI (MIDI mode, when on) */
+     if (smk_out_mode != 1u)                         /* SMK-37 MIDI OUT ALL / TRS: the jack too (smk_midi_out.c) */
+         smk_trs_put(pkt);
+     if (smk_out_mode == 2u)
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/tests/fmini_app_test.c v3/tests/fmini_app_test.c
+--- a/tests/fmini_app_test.c	2026-12-06 19:14:55.762119083 -0300
++++ b/tests/fmini_app_test.c	2026-12-07 06:02:34.429790341 -0300
+@@ -6,6 +6,7 @@
+ #include "ui_test.c"
+ #include "../firmware/src/fmini_rec.c"
+ #include "../firmware/src/fmini_bank.c"
++#include "../firmware/src/fmini_ble.h"
+ #include "../firmware/src/fmini_app.c"
+ #include <stdio.h>
+ extern int32_t midi_bend_target[NTRK];   /* (voice.c: the bend each part is moving to, Q8 semitones) */
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/tests/fmini_bank_test.c v3/tests/fmini_bank_test.c
+--- a/tests/fmini_bank_test.c	2026-12-06 19:14:55.762206758 -0300
++++ b/tests/fmini_bank_test.c	2026-12-07 06:02:45.627236776 -0300
+@@ -6,6 +6,7 @@
+ #define UI_TEST_NO_MAIN 1
+ #define FELUCCA_FMINI_ONLY 1
+ #include "ui_test.c"
++#include "../firmware/src/fmini_ble.h"
+ #include "../firmware/src/fmini_app.c"
+ #include "../firmware/src/fmini_rec.c"
+ #include "../firmware/src/fmini_bank.c"
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/tests/fmini_fx_test.c v3/tests/fmini_fx_test.c
+--- a/tests/fmini_fx_test.c	2026-12-06 19:14:55.763003404 -0300
++++ b/tests/fmini_fx_test.c	2026-12-07 06:02:45.627973583 -0300
+@@ -6,6 +6,7 @@
+ #include "ui_test.c"
+ #include "../firmware/src/fmini_rec.c"
+ #include "../firmware/src/fmini_bank.c"
++#include "../firmware/src/fmini_ble.h"
+ #include "../firmware/src/fmini_app.c"
+ #include <stdio.h>
+ 
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/tests/smk_midi_out_test.c v3/tests/smk_midi_out_test.c
+--- a/tests/smk_midi_out_test.c	2026-12-06 19:14:55.773066098 -0300
++++ b/tests/smk_midi_out_test.c	2026-12-07 16:13:39.458114078 -0300
+@@ -93,6 +93,27 @@
+               "pads: bottom row 36..43, top row 44..51");
+     }
+ 
++    {   /* the Bluetooth MIDI ring (MIDI mode): nothing queued while the radio is off, packets in order, a full ring drops whole */
++        uint32_t pk, i, n = 0;
++        smk_ble_on = 0;
++        smk_ble_put(0x09u | 0x90u << 8 | 60u << 16 | 100u << 24);
++        CHECK(!smk_ble_take(&pk), "BLE off: nothing queued");
++        smk_ble_on = 1;
++        smk_ble_put(0x09u | 0x90u << 8 | 60u << 16 | 100u << 24);
++        smk_ble_put(0x08u | 0x80u << 8 | 60u << 16);
++        CHECK(smk_ble_take(&pk) && pk == (0x09u | 0x90u << 8 | 60u << 16 | 100u << 24), "BLE: note on first");
++        CHECK(smk_ble_take(&pk) && pk == (0x08u | 0x80u << 8 | 60u << 16), "BLE: note off second");
++        CHECK(!smk_ble_take(&pk), "BLE: empty");
++        for (i = 0; i < BLE_RING + 10u; i++)
++            smk_ble_put(0x0Bu | 0xB0u << 8 | (i & 127u) << 16);
++        while (smk_ble_take(&pk))
++            n++;
++        CHECK(n == BLE_RING, "BLE: a full ring keeps %u and drops the rest (%u)", BLE_RING, n);
++        smk_ble_put(1u); smk_ble_flush();
++        CHECK(!smk_ble_take(&pk), "BLE flush empties");
++        CHECK(smk_ctrl == 0, "MIDI mode starts off (the keyboard boots as a synth)");
++    }
++
+     if (fails)
+         return 1;
+     printf("smk_midi_out_test: ok\n");
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/tools/build.py v3/tools/build.py
+--- a/tools/build.py	2026-12-06 19:14:55.781088371 -0300
++++ b/tools/build.py	2026-12-07 16:13:39.453601624 -0300
+@@ -203,8 +203,44 @@
+     return regs
+ 
+ 
++WIRELESS_BASE = None        # --wireless-base: a pinned fm1-base checkout, the Bluetooth MIDI build (SMK-37 only)
++FM1_BASE_PIN = "1842e0b8ba8210474712ef7a00f8c50e0c84411a"      # fm1-base (MPL-2.0 with Apache-2.0 data files)
++FELUCCA_BSP_PIN = "bf64799aec26bf617eefb67b8515357ba3b5d503"   # its bsp/ (felucca-bsp)
++
++
++def wireless_flags(base: Path):
++    """Compiler flags of the Bluetooth MIDI build: the pinned fm1-base's own BLE stack (no Wi-Fi), in the one unit.
++    Nothing of it is copied into this tree: the build reads it from the checkout."""
++    for directory, expected in ((base, FM1_BASE_PIN), (base / "bsp", FELUCCA_BSP_PIN)):
++        actual = subprocess.check_output(["git", "-C", str(directory), "rev-parse", "HEAD"], text=True).strip()
++        if actual != expected:
++            raise SystemExit(f"--wireless-base: {directory.name} must be at {expected} (is {actual})")
++    hal = OUT / "radio-hal"
++    hal.mkdir(exist_ok=True)
++    chip = base / "bsp" / "chip"
++    for name in ("fm1_ble.h", "fm1_ble_rf.h", "fm1_rf_cal.h", "fm1_rf_regs.h", "fm1_wifi.h", "fm1_clock.h"):
++        shutil.copyfile(chip / name, hal / name)
++    shutil.copyfile(chip / "ble_rf_tables_v15.h", hal / "ble_rf_tables.h")
++    # one build-time change to the stack's radio.c, on a copy in build/: its 1.3 KB log, kept through a reset in .noinit,
++    # goes to .bss (this firmware's .noinit region is fixed by the loader's crash record and has no room for it)
++    text = (base / "device" / "radio.c").read_text()
++    old = '} blog __attribute__((section(".noinit")));'
++    if text.count(old) != 1:
++        raise SystemExit("--wireless-base: radio.c's blog line was not found (is fm1-base at its pin?)")
++    patched = OUT / "radio-src"
++    patched.mkdir(exist_ok=True)
++    if text.count("#define BLE_LOG_N 32\n") != 1:
++        raise SystemExit("--wireless-base: radio.c's BLE_LOG_N line was not found")
++    # (and the log is 8 lines, not 32: the RAM budget, see app.ld)
++    (patched / "radio.c").write_text(text.replace(old, "} blog;").replace("#define BLE_LOG_N 32\n", "#define BLE_LOG_N 8\n"))
++    includes = (patched, hal, *(base / name for name in ("include", "device", "lib", "bt/ble")))
++    return ["-DFMINI_BLE=1", "-Werror=implicit-function-declaration", *(f"-I{path.resolve()}" for path in includes)]
++
++
+ def build_app():
+     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
++    if WIRELESS_BASE:
++        flags += wireless_flags(WIRELESS_BASE)
+     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
+                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_FM4",
+                  "FELUCCA_CDC_DEFAULT", "FELUCCA_UAC_AS_FIRST", "FELUCCA_CPU2", "FELUCCA_FMINI_ONLY"):
+@@ -392,7 +428,7 @@
+ 
+ 
+ def main():
+-    global PRODUCT, VERSION, BOARD, APP_SLOT
++    global PRODUCT, VERSION, BOARD, APP_SLOT, WIRELESS_BASE
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_9XY, version string vX.Y")
+     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
+@@ -400,7 +436,13 @@
+     ap.add_argument("--model", choices=sorted(MODELS), default=None,
+                     help="smk37: the model name, pro (default), elite or mke (default: $MODEL, else pro)")
+     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
++    ap.add_argument("--wireless-base", type=Path,
++                    help="SMK-37 Pro only: build with Bluetooth MIDI (MIDI mode), from a checkout of fm1-base at its pin")
+     a = ap.parse_args()
++    if a.wireless_base and (os.environ.get("BOARD", "fm1").lower().replace("-", "") != "smk37" and a.board != "smk37"
++                            or (a.model or os.environ.get("MODEL") or "pro").lower() != "pro"):
++        raise SystemExit("--wireless-base needs --board smk37 and the Pro model")
++    WIRELESS_BASE = a.wireless_base.resolve() if a.wireless_base else None
+     global STEM
+     BOARD = (a.board or os.environ.get("BOARD") or "fm1").lower().replace("-", "")
+     if BOARD not in BOARD_PREFIX:
+@@ -427,6 +469,8 @@
+         PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2]
+         VERSION = "v" + a.release.lower()      # e.g. v1.0, v1.1-rc1
+         STEM = f"{stem}-{a.release}"
++    if WIRELESS_BASE:
++        STEM += "-ble"                  # a separate package name: the Bluetooth build is experimental
+     name = STEM + ".fwsc"
+     if not (FW / "engines" / "src" / "felucca_engine.h").exists():
+         raise SystemExit("firmware/engines is empty: the Felucca-Engines submodule "
+diff -ruN '--exclude=build' '--exclude=.git' '--exclude=engines' '--exclude=fmini_splash.h' v2/web/editor_fmini.html v3/web/editor_fmini.html
+--- a/web/editor_fmini.html	2026-12-06 19:16:31.373051857 -0300
++++ b/web/editor_fmini.html	2026-12-07 06:01:18.829385717 -0300
+@@ -270,7 +270,7 @@
+ const cstr = (a, i) => { let s = ""; while (i < a.length && a[i]) s += String.fromCharCode(a[i++]); return [s, i + 1]; };
+ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+ /* the newest firmware this page knows: keep it equal to FMINI_VER_MAJ/MIN/PATCH in firmware/src/core.h (the device reports its own, tag 0x49) */
+-const FW_LATEST = [2, 6, 9], FW_LATEST_TXT = "2.6.9";
++const FW_LATEST = [2, 7, 0], FW_LATEST_TXT = "2.7.0";
+ 
+ const dev = { access: null, inp: null, out: null, waiter: null, chain: Promise.resolve(), open: false };
+ 
