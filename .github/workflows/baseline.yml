@@ -44,6 +44,21 @@ jobs:
           BOARD=smk37 ./build.sh
           find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
           test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
+      - name: Validate exact candidate (no release)
+        working-directory: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg=build/fmini-1-smk37-2.6.8.fwsc
+          test -f "$pkg"
+          test "$(stat -c %s "$pkg")" = 651333
+          echo "d68a7436a366389ba969215c6ea0cf16e2b72703596d9c754d8bcc6fd255f4c7  $pkg" | sha256sum -c -
+          mkdir -p ../evidence
+          python3 tests/smk_pkg_test.py "$pkg" | tee ../evidence/package-test.txt
+          cc -w -DBOARD_SMK37=1 -DOWN_PKG=1 -Ibuild/gen -Ifirmware/src -o /tmp/mini-lead-ota-test tests/ota_test.c
+          /tmp/mini-lead-ota-test "$pkg" | tee ../evidence/ota-test.txt
+          cc -w -Ibuild/gen -Ifirmware/src -o /tmp/mini-lead-backup-test tests/backup_test.c -lm
+          /tmp/mini-lead-backup-test | tee ../evidence/backup-test.txt
       - name: Record non-binary build evidence
         if: always()
         run: |
