@@ -26,6 +26,9 @@ jobs:
           git apply ../firmware/patches/0001-neon-violet-default-palette.patch
           git diff --check
           git diff --stat
+          mkdir -p ../evidence
+          git diff --stat > ../evidence/palette-diff-stat.txt
+          git diff --check > ../evidence/palette-diff-check.txt
       - name: Install host dependencies
         run: |
           sudo apt-get update
@@ -41,7 +44,9 @@ jobs:
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
-          BOARD=smk37 ./build.sh
+          set -euo pipefail
+          mkdir -p ../evidence
+          BOARD=smk37 ./build.sh 2>&1 | tee ../evidence/build-log.txt
           find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
           test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
       - name: Validate exact candidate (no release)
