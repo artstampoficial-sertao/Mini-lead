@@ -57,7 +57,9 @@ jobs:
           python3 tests/smk_pkg_test.py "$pkg" | tee ../evidence/package-test.txt
           cc -w -DBOARD_SMK37=1 -DOWN_PKG=1 -Ibuild/gen -Ifirmware/src -o /tmp/mini-lead-ota-test tests/ota_test.c
           /tmp/mini-lead-ota-test "$pkg" | tee ../evidence/ota-test.txt
-          cc -w -Ibuild/gen -Ifirmware/src -o /tmp/mini-lead-backup-test tests/backup_test.c -lm
+          # Optimize away unused target-only static HAL routines before host assembly.
+          # No changes to firmware sources or backup assertions.
+          cc -O2 -w -Ibuild/gen -Ifirmware/src -o /tmp/mini-lead-backup-test tests/backup_test.c -lm
           /tmp/mini-lead-backup-test | tee ../evidence/backup-test.txt
       - name: Record non-binary build evidence
         if: always()
