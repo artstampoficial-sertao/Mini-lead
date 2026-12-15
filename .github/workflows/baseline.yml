@@ -88,3 +88,11 @@ jobs:
           path: evidence/*.txt
           if-no-files-found: error
           retention-days: 14
+      - name: Retain validated candidate for independent verification (not a release)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-violet-validated-candidate-not-for-installation
+          path: upstream/build/fmini-1-smk37-2.6.8.fwsc
+          if-no-files-found: error
+          retention-days: 7
