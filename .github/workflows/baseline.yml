@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   baseline:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +33,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pip xz-utils
-          python3 -m pip install Pillow fonttools
+          sudo apt-get install -y python3-pil python3-fonttools
+          ldd --version | head -n 1
       - name: Fetch JieLi toolchain
         working-directory: upstream
         run: sh tools/get_toolchain.sh
@@ -81,7 +82,7 @@ jobs:
           tar -xzf /tmp/mini-emu.tar.gz -C /tmp/mini-emu
           runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
           test -n "$runner"
-          sudo apt-get install -y libasound2 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6
+          sudo apt-get install -y libasound2t64 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6
           cd evidence
           mkdir -p work
           FM1_STRICT=1 FM1_BENCH_KEYS=1500:C4,1500:E4,1500:G4 timeout 120 "$runner" --fwsc "$GITHUB_WORKSPACE/upstream/build/fmini-1-smk37-2.6.8.fwsc" --shot 5000 --record recording 2>&1 | tee emulator-boot.txt
@@ -170,11 +171,3 @@ jobs:
           path: evidence/*.txt
           if-no-files-found: error
           retention-days: 14
-      - name: Retain validated candidate for independent verification (not a release)
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: neon-violet-validated-candidate-not-for-installation
-          path: upstream/build/fmini-1-smk37-2.6.8.fwsc
-          if-no-files-found: error
-          retention-days: 7
