@@ -91,6 +91,28 @@ jobs:
           test -s recording/audio.raw
           sha256sum recording/audio.raw | tee emulator-audio-files.txt
           wc -c recording/audio.raw | tee emulator-audio-size.txt
+      - name: Compare original and Neon Violet audio (diagnostic)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
+          export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
+          git -C upstream worktree add --detach "$RUNNER_TEMP/fmini-original" 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
+          cd "$RUNNER_TEMP/fmini-original"
+          git submodule update --init --recursive
+          BOARD=smk37 ./build.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/original-build.txt"
+          original="$PWD/build/fmini-1-smk37-2.6.8.fwsc"
+          test -s "$original"
+          runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
+          test -n "$runner"
+          cd "$GITHUB_WORKSPACE/evidence"
+          mkdir -p original-run/work
+          cd original-run
+          FM1_STRICT=1 FM1_BENCH_KEYS=1500:C4,1500:E4,1500:G4 timeout 120 "$runner" --fwsc "$original" --shot 5000 --record recording 2>&1 | tee ../original-emulator.txt
+          cd ..
+          sha256sum original-run/recording/audio.raw recording/audio.raw | tee audio-comparison.txt
+          python3 -c 'import pathlib; a=pathlib.Path("original-run/recording/audio.raw").read_bytes(); b=pathlib.Path("recording/audio.raw").read_bytes(); print("original bytes:",len(a),"candidate bytes:",len(b),"original nonzero bytes:",sum(x!=0 for x in a),"candidate nonzero bytes:",sum(x!=0 for x in b),"identical:",a==b); assert a and b and any(a) and any(b) and a==b' | tee -a audio-comparison.txt
       - name: Retain emulator screenshots if produced
         if: always()
         uses: actions/upload-artifact@v4
