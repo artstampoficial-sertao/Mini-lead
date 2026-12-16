@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   baseline:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -82,7 +82,23 @@ jobs:
           tar -xzf /tmp/mini-emu.tar.gz -C /tmp/mini-emu
           runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
           test -n "$runner"
-          sudo apt-get install -y libasound2t64 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6
+          docker build -t mini-lead-emu:24.04 - <<'DOCKERFILE'
+          FROM ubuntu:24.04
+          RUN apt-get update && apt-get install -y --no-install-recommends libasound2t64 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6 && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+          docker run --rm mini-lead-emu:24.04 ldd --version | tee evidence/emulator-glibc.txt
+          mv "$runner" "$runner.real"
+          cat > "$runner" <<'WRAPPER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          exec docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            -v /tmp/mini-emu:/tmp/mini-emu:ro \
+            -w "$PWD" -e FM1_STRICT -e FM1_BENCH_KEYS \
+            mini-lead-emu:24.04 "$0.real" "$@"
+          WRAPPER
+          chmod +x "$runner"
           cd evidence
           mkdir -p work
           FM1_STRICT=1 FM1_BENCH_KEYS=1500:C4,1500:E4,1500:G4 timeout 120 "$runner" --fwsc "$GITHUB_WORKSPACE/upstream/build/fmini-1-smk37-2.6.8.fwsc" --shot 5000 --record recording 2>&1 | tee emulator-boot.txt
