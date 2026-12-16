@@ -88,8 +88,9 @@ jobs:
           test -s work/panel.ppm
           python3 -c 'from PIL import Image; Image.open("work/panel.ppm").save("panel.png")'
           test -s panel.png
-          find recording -type f -name "*.wav" -print -exec sha256sum {} \\; | tee emulator-audio-files.txt
-          test -n "$(find recording -type f -name '*.wav' -size +44c -print -quit)"
+          test -s recording/audio.raw
+          sha256sum recording/audio.raw | tee emulator-audio-files.txt
+          wc -c recording/audio.raw | tee emulator-audio-size.txt
       - name: Retain emulator screenshots if produced
         if: always()
         uses: actions/upload-artifact@v4
@@ -98,7 +99,7 @@ jobs:
           path: |
             evidence/panel.png
             evidence/work/panel.ppm
-            evidence/recording/**/*.wav
+            evidence/recording/audio.raw
           if-no-files-found: warn
           retention-days: 14
       - name: Record non-binary build evidence
