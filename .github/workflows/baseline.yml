@@ -83,13 +83,19 @@ jobs:
           test -n "$runner"
           sudo apt-get install -y libasound2 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6
           cd evidence
+          mkdir -p work
           FM1_STRICT=1 FM1_BENCH_KEYS=1500:C4,1500:E4,1500:G4 timeout 120 "$runner" --fwsc "$GITHUB_WORKSPACE/upstream/build/fmini-1-smk37-2.6.8.fwsc" --shot 5000 2>&1 | tee emulator-boot.txt
+          test -s work/panel.ppm
+          python3 -c 'from PIL import Image; Image.open("work/panel.ppm").save("panel.png")'
+          test -s panel.png
       - name: Retain emulator screenshots if produced
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: neon-violet-emulator-screens
-          path: evidence/*.png
+          path: |
+            evidence/panel.png
+            evidence/work/panel.ppm
           if-no-files-found: warn
           retention-days: 14
       - name: Record non-binary build evidence
