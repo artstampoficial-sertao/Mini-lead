@@ -113,6 +113,32 @@ jobs:
           cd ..
           sha256sum original-run/recording/audio.raw recording/audio.raw | tee audio-comparison.txt
           python3 -c 'import pathlib; a=pathlib.Path("original-run/recording/audio.raw").read_bytes(); b=pathlib.Path("recording/audio.raw").read_bytes(); print("original bytes:",len(a),"candidate bytes:",len(b),"original nonzero bytes:",sum(x!=0 for x in a),"candidate nonzero bytes:",sum(x!=0 for x in b),"identical:",a==b); assert a and b and any(a) and any(b) and a==b' | tee -a audio-comparison.txt
+      - name: Diagnose delayed MIDI and strict timing independently
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
+          original="$RUNNER_TEMP/fmini-original/build/fmini-1-smk37-2.6.8.fwsc"
+          candidate="$GITHUB_WORKSPACE/upstream/build/fmini-1-smk37-2.6.8.fwsc"
+          for mode in relaxed strict; do
+            for variant in original candidate; do
+              pkg="$original"
+              if test "$variant" = candidate; then pkg="$candidate"; fi
+              dir="$GITHUB_WORKSPACE/evidence/midi-$mode-$variant"
+              mkdir -p "$dir/work"
+              (
+                cd "$dir"
+                unset FM1_STRICT
+                if test "$mode" = strict; then export FM1_STRICT=1; fi
+                FM1_BENCH_KEYS=6000:m903c64,7000:m904064,8000:m904364,10000:m803c00,10000:m804000,10000:m804300 timeout 240 "$runner" --fwsc "$pkg" --mhz 240 --shot 12000 --record recording
+              ) > "evidence/midi-$mode-$variant.txt" 2>&1 || echo "Emulator failed: $mode $variant" >> evidence/midi-matrix.txt
+              if test -s "$dir/recording/audio.raw"; then
+                python3 -c 'import pathlib,sys,hashlib; a=pathlib.Path(sys.argv[1]).read_bytes(); print(sys.argv[1],len(a),sum(x!=0 for x in a),hashlib.sha256(a).hexdigest())' "$dir/recording/audio.raw" >> evidence/midi-matrix.txt
+              fi
+            done
+          done
+          cat evidence/midi-matrix.txt
       - name: Retain emulator screenshots if produced
         if: always()
         uses: actions/upload-artifact@v4
@@ -122,6 +148,8 @@ jobs:
             evidence/panel.png
             evidence/work/panel.ppm
             evidence/recording/audio.raw
+            evidence/midi-*/recording/audio.raw
+            evidence/midi-*/work/panel.ppm
           if-no-files-found: warn
           retention-days: 14
       - name: Record non-binary build evidence
