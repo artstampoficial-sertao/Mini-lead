@@ -70,6 +70,28 @@ jobs:
           # No changes to firmware sources or backup assertions.
           cc -O2 -w -Ibuild/gen -Ifirmware/src -o /tmp/mini-lead-backup-test tests/backup_test.c -lm
           /tmp/mini-lead-backup-test | tee ../evidence/backup-test.txt
+      - name: Emulate candidate boot and capture display (diagnostic)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence /tmp/mini-emu
+          curl --fail --location --retry 3 https://github.com/joakimeriksson/fm1-emu/releases/download/v0.6.0/fm1-emu-0.6.0-linux-x86_64.tar.gz -o /tmp/mini-emu.tar.gz
+          sha256sum /tmp/mini-emu.tar.gz > evidence/emulator-archive-sha256.txt
+          tar -xzf /tmp/mini-emu.tar.gz -C /tmp/mini-emu
+          runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
+          test -n "$runner"
+          sudo apt-get install -y libasound2 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6
+          cd evidence
+          FM1_STRICT=1 FM1_BENCH_KEYS=1500:C4,1500:E4,1500:G4 timeout 120 "$runner" --fwsc "$GITHUB_WORKSPACE/upstream/build/fmini-1-smk37-2.6.8.fwsc" --shot 5000 2>&1 | tee emulator-boot.txt
+      - name: Retain emulator screenshots if produced
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-violet-emulator-screens
+          path: evidence/*.png
+          if-no-files-found: warn
+          retention-days: 14
       - name: Record non-binary build evidence
         if: always()
         run: |
