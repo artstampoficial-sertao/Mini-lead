@@ -56,6 +56,18 @@ jobs:
           BOARD=smk37 ./build.sh 2>&1 | tee ../evidence/build-log.txt
           find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
           test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
+      - name: Capture reproducibility inputs before hash gate
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          mkdir -p ../evidence
+          python3 -m pip freeze > ../evidence/python-dependencies.txt
+          python3 -c 'from PIL import features; features.pilinfo()' > ../evidence/pillow-features.txt
+          git submodule status --recursive > ../evidence/submodules.txt
+          git diff --binary | sha256sum > ../evidence/palette-diff-sha256.txt
+          find build -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > ../evidence/build-intermediate-sha256.txt
+          find "$HOME/.jieli/toolchain" -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > ../evidence/toolchain-sha256.txt
+          dpkg-query -W > ../evidence/system-dependencies.txt
       - name: Validate exact candidate (no release)
         working-directory: upstream
         shell: bash
