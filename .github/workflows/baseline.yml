@@ -186,6 +186,24 @@ jobs:
             done
           done
           cat evidence/midi-matrix.txt
+      - name: Require non-silent audio equivalence (no release)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee evidence/audio-gate.txt
+          from pathlib import Path
+          import hashlib
+          paths = [Path("evidence/original-run/recording/audio.raw"), Path("evidence/recording/audio.raw")]
+          data = [p.read_bytes() for p in paths]
+          for p, b in zip(paths, data):
+              print(p, len(b), sum(x != 0 for x in b), hashlib.sha256(b).hexdigest(), flush=True)
+          if not all(b and any(b) for b in data):
+              raise SystemExit("FAIL: missing or silent audio; equivalence not established")
+          if data[0] != data[1]:
+              raise SystemExit("FAIL: audio differs; inspect timing and signal")
+          print("PASS: nonzero byte-identical recordings")
+          PY
       - name: Enforce historical hash after diagnostic tests (no release)
         if: always()
         working-directory: upstream
