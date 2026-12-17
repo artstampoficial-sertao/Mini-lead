@@ -72,6 +72,22 @@ jobs:
           (cd "$tc"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) > ../evidence/toolchain-sha256.txt
           test -s ../evidence/toolchain-sha256.txt
           dpkg-query -W > ../evidence/system-dependencies.txt
+      - name: Compare clean original and candidate build manifests before historical gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
+          export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
+          git -C upstream worktree add --detach "$RUNNER_TEMP/fmini-original" 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
+          (
+            cd "$RUNNER_TEMP/fmini-original"
+            git submodule update --init --recursive
+            BOARD=smk37 ./build.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/original-build.txt"
+            find build -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > "$GITHUB_WORKSPACE/evidence/original-intermediate-sha256.txt"
+          )
+          test -s evidence/original-intermediate-sha256.txt
+          diff -u evidence/original-intermediate-sha256.txt evidence/build-intermediate-sha256.txt > evidence/original-vs-neon.diff.txt || test "$?" = 1
+          sha256sum "$RUNNER_TEMP/fmini-original/build/fmini-1-smk37-2.6.8.fwsc" upstream/build/fmini-1-smk37-2.6.8.fwsc | tee evidence/ab-package-sha256.txt
       - name: Validate exact candidate (no release)
         working-directory: upstream
         shell: bash
@@ -133,10 +149,7 @@ jobs:
           set -euo pipefail
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
-          git -C upstream worktree add --detach "$RUNNER_TEMP/fmini-original" 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
           cd "$RUNNER_TEMP/fmini-original"
-          git submodule update --init --recursive
-          BOARD=smk37 ./build.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/original-build.txt"
           original="$PWD/build/fmini-1-smk37-2.6.8.fwsc"
           test -s "$original"
           runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
