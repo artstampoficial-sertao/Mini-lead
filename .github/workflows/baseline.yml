@@ -66,7 +66,11 @@ jobs:
           git submodule status --recursive > ../evidence/submodules.txt
           git diff --binary | sha256sum > ../evidence/palette-diff-sha256.txt
           find build -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > ../evidence/build-intermediate-sha256.txt
-          find "$HOME/.jieli/toolchain" -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > ../evidence/toolchain-sha256.txt
+          tc="$(realpath -e "$HOME/.jieli/toolchain")"
+          test -d "$tc"
+          printf "%s\n" "$(basename "$tc")" > ../evidence/toolchain-directory.txt
+          (cd "$tc"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) > ../evidence/toolchain-sha256.txt
+          test -s ../evidence/toolchain-sha256.txt
           dpkg-query -W > ../evidence/system-dependencies.txt
       - name: Validate exact candidate (no release)
         working-directory: upstream
