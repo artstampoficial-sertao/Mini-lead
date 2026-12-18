@@ -134,7 +134,7 @@ jobs:
           chmod +x "$runner"
           cd evidence
           mkdir -p work
-          FM1_STRICT=1 FM1_BENCH_KEYS=6000:C4,7000:E4,8000:G4 timeout 120 "$runner" --fwsc "$GITHUB_WORKSPACE/upstream/build/fmini-1-smk37-2.6.8.fwsc" --mhz 240 --shot 12000 --record recording 2>&1 | tee emulator-boot.txt
+          FM1_STRICT=1 FM1_BENCH_KEYS=4000:e0:20,5000:e0:20,6000:C4,7000:E4,8000:G4 timeout 120 "$runner" --fwsc "$GITHUB_WORKSPACE/upstream/build/fmini-1-smk37-2.6.8.fwsc" --mhz 240 --shot 12000 --record recording 2>&1 | tee emulator-boot.txt
           test -s work/panel.ppm
           python3 -c 'from PIL import Image; Image.open("work/panel.ppm").save("panel.png")'
           test -s panel.png
@@ -156,7 +156,7 @@ jobs:
           cd "$GITHUB_WORKSPACE/evidence"
           mkdir -p original-run/work
           cd original-run
-          FM1_STRICT=1 FM1_BENCH_KEYS=6000:C4,7000:E4,8000:G4 timeout 120 "$runner" --fwsc "$original" --mhz 240 --shot 12000 --record recording 2>&1 | tee ../original-emulator.txt
+          FM1_STRICT=1 FM1_BENCH_KEYS=4000:e0:20,5000:e0:20,6000:C4,7000:E4,8000:G4 timeout 120 "$runner" --fwsc "$original" --mhz 240 --shot 12000 --record recording 2>&1 | tee ../original-emulator.txt
           cd ..
           sha256sum original-run/recording/audio.raw recording/audio.raw | tee audio-comparison.txt
           python3 -c 'import pathlib; a=pathlib.Path("original-run/recording/audio.raw").read_bytes(); b=pathlib.Path("recording/audio.raw").read_bytes(); print("original bytes:",len(a),"candidate bytes:",len(b),"original nonzero bytes:",sum(x!=0 for x in a),"candidate nonzero bytes:",sum(x!=0 for x in b),"identical:",a==b); assert a and b and any(a) and any(b) and a==b' | tee -a audio-comparison.txt
@@ -205,7 +205,7 @@ jobs:
           runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
           test -n "$runner"
           cd evidence/official-run
-          FM1_STRICT=1 FM1_BENCH_KEYS=6000:C4,7000:E4,8000:G4 timeout 120 "$runner" --fwsc "$PWD/control.fwsc" --mhz 240 --shot 12000 --record recording 2>&1 | tee ../official-emulator.txt
+          FM1_STRICT=1 FM1_BENCH_KEYS=4000:e0:20,5000:e0:20,6000:C4,7000:E4,8000:G4 timeout 120 "$runner" --fwsc "$PWD/control.fwsc" --mhz 240 --shot 12000 --record recording 2>&1 | tee ../official-emulator.txt
           python3 -c 'import pathlib,hashlib; b=pathlib.Path("recording/audio.raw").read_bytes(); print(len(b),sum(x!=0 for x in b),hashlib.sha256(b).hexdigest()); assert b and any(b)' | tee ../official-audio.txt
       - name: Require non-silent audio equivalence (no release)
         if: always()
