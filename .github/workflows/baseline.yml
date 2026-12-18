@@ -160,7 +160,7 @@ jobs:
           cd ..
           sha256sum original-run/recording/audio.raw recording/audio.raw | tee audio-comparison.txt
           python3 -c 'import pathlib; a=pathlib.Path("original-run/recording/audio.raw").read_bytes(); b=pathlib.Path("recording/audio.raw").read_bytes(); print("original bytes:",len(a),"candidate bytes:",len(b),"original nonzero bytes:",sum(x!=0 for x in a),"candidate nonzero bytes:",sum(x!=0 for x in b),"identical:",a==b); assert a and b and any(a) and any(b) and a==b' | tee -a audio-comparison.txt
-      - name: Diagnose delayed MIDI and strict timing independently
+      - name: Diagnose panel keys and encoder zero in both timing modes
         continue-on-error: true
         shell: bash
         run: |
@@ -178,7 +178,7 @@ jobs:
                 cd "$dir"
                 unset FM1_STRICT
                 if test "$mode" = strict; then export FM1_STRICT=1; fi
-                FM1_BENCH_KEYS=6000:m903c64,7000:m904064,8000:m904364,10000:m803c00,10000:m804000,10000:m804300 timeout 240 "$runner" --fwsc "$pkg" --mhz 240 --shot 12000 --record recording
+                FM1_BENCH_KEYS=4000:e0:20,5000:e0:20,6000:C4,7000:E4,8000:G4 timeout 240 "$runner" --fwsc "$pkg" --mhz 240 --shot 12000 --record recording
               ) > "evidence/midi-$mode-$variant.txt" 2>&1 || echo "Emulator failed: $mode $variant" >> evidence/midi-matrix.txt
               if test -s "$dir/recording/audio.raw"; then
                 python3 -c 'import pathlib,sys,hashlib; a=pathlib.Path(sys.argv[1]).read_bytes(); print(sys.argv[1],len(a),sum(x!=0 for x in a),hashlib.sha256(a).hexdigest())' "$dir/recording/audio.raw" >> evidence/midi-matrix.txt
