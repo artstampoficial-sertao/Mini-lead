@@ -186,6 +186,27 @@ jobs:
             done
           done
           cat evidence/midi-matrix.txt
+      - name: Run upstream published package as positive control (diagnostic)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/official-run/work
+          python3 - <<'PY'
+          import base64, json, pathlib
+          line = next(x for x in pathlib.Path("upstream/docs/index.html").read_text().splitlines() if x.startswith("const meta = "))
+          meta = json.loads(line[len("const meta = "):].rstrip(";"))
+          p = next(x for x in meta["pkgs"] if x["product"] == "SMK-37 Pro_900")
+          assert p["version"] == "2.6.8"
+          assert p["pkg"].startswith("data:application/octet-stream;base64,")
+          pathlib.Path("evidence/official-run/control.fwsc").write_bytes(base64.b64decode(p["pkg"].split(",", 1)[1], validate=True))
+          PY
+          sha256sum evidence/official-run/control.fwsc | tee evidence/official-package-sha256.txt
+          runner="$(find /tmp/mini-emu -type f -name fm1-live -print -quit)"
+          test -n "$runner"
+          cd evidence/official-run
+          FM1_STRICT=1 FM1_BENCH_KEYS=6000:C4,7000:E4,8000:G4 timeout 120 "$runner" --fwsc "$PWD/control.fwsc" --mhz 240 --shot 12000 --record recording 2>&1 | tee ../official-emulator.txt
+          python3 -c 'import pathlib,hashlib; b=pathlib.Path("recording/audio.raw").read_bytes(); print(len(b),sum(x!=0 for x in b),hashlib.sha256(b).hexdigest()); assert b and any(b)' | tee ../official-audio.txt
       - name: Require non-silent audio equivalence (no release)
         if: always()
         shell: bash
@@ -222,6 +243,8 @@ jobs:
             evidence/panel.png
             evidence/work/panel.ppm
             evidence/recording/audio.raw
+            evidence/official-run/recording/audio.raw
+            evidence/official-run/work/panel.ppm
             evidence/midi-*/recording/audio.raw
             evidence/midi-*/work/panel.ppm
           if-no-files-found: warn
