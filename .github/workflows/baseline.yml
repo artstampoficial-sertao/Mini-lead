@@ -88,6 +88,30 @@ jobs:
           test -s evidence/original-intermediate-sha256.txt
           diff -u evidence/original-intermediate-sha256.txt evidence/build-intermediate-sha256.txt > evidence/original-vs-neon.diff.txt || test "$?" = 1
           sha256sum "$RUNNER_TEMP/fmini-original/build/fmini-1-smk37-2.6.8.fwsc" upstream/build/fmini-1-smk37-2.6.8.fwsc | tee evidence/ab-package-sha256.txt
+      - name: Compare upstream native filter and FX tests (diagnostic)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          for variant in original candidate; do
+            src="$RUNNER_TEMP/fmini-original"
+            if test "$variant" = candidate; then src="$GITHUB_WORKSPACE/upstream"; fi
+            for testname in fmini_filter_test fmini_fx_test; do
+              log="$GITHUB_WORKSPACE/evidence/native-$variant-$testname.txt"
+              (
+                set -e
+                cd "$src"
+                cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$RUNNER_TEMP/$variant-$testname" "tests/$testname.c" -lm
+                "$RUNNER_TEMP/$variant-$testname"
+              ) > "$log" 2>&1
+              status=$?
+              echo "exit=$status" >> "$log"
+              cat "$log"
+              if test "$status" != 0; then failed=1; fi
+            done
+          done
+          exit "$failed"
       - name: Validate exact candidate (no release)
         working-directory: upstream
         shell: bash
