@@ -1,4 +1,4 @@
-name: SMK37 baseline diagnostic
+name: SMK37 baseline diagnostic — FMini-1 v2.6.8 preflight
 on:
   workflow_dispatch:
   push:
@@ -15,7 +15,7 @@ jobs:
         run: |
           git clone https://github.com/ruppert/fmini-1.git upstream
           cd upstream
-          git checkout --detach c39e186699a6478502267210579bda81480e3823
+          git checkout --detach 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
           git submodule update --init --recursive
           git rev-parse HEAD
       - name: Install host dependencies
