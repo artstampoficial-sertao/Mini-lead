@@ -1,4 +1,4 @@
-name: SMK37 baseline diagnostic
+name: FMini-1 v2.6.8 SMK37 reproducible baseline
 on:
   workflow_dispatch:
   push:
@@ -15,7 +15,7 @@ jobs:
         run: |
           git clone https://github.com/ruppert/fmini-1.git upstream
           cd upstream
-          git checkout --detach c39e186699a6478502267210579bda81480e3823
+          git checkout --detach 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
           git submodule update --init --recursive
           git rev-parse HEAD
       - name: Install host dependencies
@@ -28,12 +28,12 @@ jobs:
         run: sh tools/get_toolchain.sh
       - name: Fetch SDK
         run: git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
-      - name: Compile upstream SMK37 baseline (not for installation)
+      - name: Compile pinned FMini-1 v2.6.8 SMK37 baseline (diagnostic only)
         working-directory: upstream
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
-          BOARD=smk37 ./build.sh
+          BOARD=smk37 ./build.sh 2>&1 | tee ../build-v2.6.8.log
           find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
           test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
       - name: Record non-binary build evidence
@@ -45,6 +45,7 @@ jobs:
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\n' > evidence/sizes.txt
           fi
           git -C upstream rev-parse HEAD > evidence/upstream.txt
+          test ! -f build-v2.6.8.log || cp build-v2.6.8.log evidence/build.log
           git -C "$HOME/fw-AC79_AIoT_SDK" rev-parse HEAD > evidence/sdk.txt
       - name: Upload diagnostic metadata only
         if: always()
