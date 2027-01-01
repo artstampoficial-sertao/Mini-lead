@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
+      - name: Checkout Mini Lead patch and workflow
+        uses: actions/checkout@v4
       - name: Fetch pinned upstream
         run: |
           git clone https://github.com/ruppert/fmini-1.git upstream
