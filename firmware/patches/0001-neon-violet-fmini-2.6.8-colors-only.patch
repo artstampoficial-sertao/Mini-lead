@@ -2,7 +2,7 @@ diff --git a/firmware/src/fmini_app.c b/firmware/src/fmini_app.c
 index 193f47f..neon268 100644
 --- a/firmware/src/fmini_app.c
 +++ b/firmware/src/fmini_app.c
-@@ -21,10 +21,10 @@
+@@ -21,18 +21,18 @@
   * Included by felucca.c before main.c. */
  #if FELUCCA_FMINI_ONLY
  #define FA_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
@@ -20,7 +20,7 @@ index 193f47f..neon268 100644
 +#define FA_BOX FA_RGB(0x08, 0x03, 0x0F)                  /* approved near-black violet */
 +#define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
 +#define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
-@@ -68,6 +68,6 @@ static uint16_t fa_mix(uint16_t a, uint16_t b, uint32_t t)   /* a + (b - a) * t / 256 per channel */
+@@ -68,4 +68,4 @@ static uint16_t fa_mix(uint16_t a, uint16_t b, uint32_t t)   /* a + (b - a) * t / 256 per channel */
      return (uint16_t)(r << 11 | g << 5 | bl);
  }
 -static uint16_t fa_bg(int32_t y)                         /* the panel's vertical gradient #24211e -> #141211 */
