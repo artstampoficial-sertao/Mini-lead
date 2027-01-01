@@ -20,12 +20,11 @@ index 193f47f..neon268 100644
 +#define FA_BOX FA_RGB(0x08, 0x03, 0x0F)                  /* approved near-black violet */
 +#define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
 +#define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
-@@ -68,6 +68,6 @@ static uint16_t fa_mix(uint16_t a, uint16_t b, uint32_t t)   /* a + (b - a) * t / 256 per channel */
+@@ -68,5 +68,6 @@ static uint16_t fa_mix(uint16_t a, uint16_t b, uint32_t t)   /* a + (b - a) * t / 256 per channel */
      return (uint16_t)(r << 11 | g << 5 | bl);
  }
--static uint16_t fa_bg(int32_t y)                         /* the panel's vertical gradient #24211e -> #141211 */
-+static uint16_t fa_bg(int32_t y)                         /* approved Neon Violet gradient #140A24 -> #08030F */
+ static uint16_t fa_bg(int32_t y)                         /* the panel's vertical gradient #24211e -> #141211 */
  {
 -    return fa_mix(FA_RGB(0x24, 0x21, 0x1E), FA_RGB(0x14, 0x12, 0x11), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
 +    return fa_mix(FA_RGB(0x14, 0x0A, 0x24), FA_RGB(0x08, 0x03, 0x0F), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
-+}
+ }
