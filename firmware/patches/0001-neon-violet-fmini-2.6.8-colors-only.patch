@@ -2,25 +2,25 @@ diff --git a/firmware/src/fmini_app.c b/firmware/src/fmini_app.c
 index 27004eb..neon268 100644
 --- a/firmware/src/fmini_app.c
 +++ b/firmware/src/fmini_app.c
-@@ -19,12 +19,12 @@
+@@ -19,11 +19,11 @@
   * Included by felucca.c before main.c. */
  #if FELUCCA_FMINI_ONLY
- #define FA_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
+#define FA_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 -#define FA_OR FA_RGB(0xE0, 0x75, 0x2B)                   /* orange: values, curves, the active tab */
 -#define FA_CR FA_RGB(0xEC, 0xE4, 0xD0)                   /* cream: labels */
 -#define FA_MU FA_RGB(0x9A, 0x8F, 0x7E)                   /* muted */
 +#define FA_OR FA_RGB(0xA8, 0x55, 0xF7)                   /* Neon Violet #A855F7: values, curves, active tab */
 +#define FA_CR FA_RGB(0xFA, 0xE8, 0xFF)                   /* approved high-contrast lavender labels */
 +#define FA_MU FA_RGB(0x9C, 0x8F, 0xB8)                   /* muted violet */
- #define FA_RED FA_RGB(0xD6, 0x38, 0x2B)
- #define FA_BLUE FA_RGB(0x2F, 0x7F, 0xE0)
+#define FA_RED FA_RGB(0xD6, 0x38, 0x2B)
+#define FA_BLUE FA_RGB(0x2F, 0x7F, 0xE0)
 -#define FA_BOX FA_RGB(0x0F, 0x0E, 0x0D)
 -#define FA_LINE FA_RGB(0x3A, 0x35, 0x30)
 -#define FA_RULE FA_RGB(0x4A, 0x44, 0x3D)
-+#define FA_BOX FA_RGB(0x08, 0x03, 0x0F)                  /* approved near-black violet */
-+#define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
-+#define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
-@@ -67,5 +67,5 @@ static uint16_t fa_mix(uint16_t a, uint16_t b, uint32_t t)   /* a + (b - a) * t / 256 per channel */
++ #define FA_BOX FA_RGB(0x08, 0x03, 0x0F)                  /* approved near-black violet */
++ #define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
++ #define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
+@@ -67,4 +67,4 @@ static uint16_t fa_mix(uint16_t a, uint16_t b, uint32_t t)   /* a + (b - a) * t / 256 per channel */
      return (uint16_t)(r << 11 | g << 5 | bl);
  }
  static uint16_t fa_bg(int32_t y)                         /* the panel's vertical gradient #24211e -> #141211 */
