@@ -2,7 +2,7 @@ diff --git a/firmware/src/fmini_app.c b/firmware/src/fmini_app.c
 index 27004eb..neon268 100644
 --- a/firmware/src/fmini_app.c
 +++ b/firmware/src/fmini_app.c
-@@ -19,11 +19,11 @@
+@@ -19,12 +19,12 @@
   * Included by felucca.c before main.c. */
  #if FELUCCA_FMINI_ONLY
  #define FA_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
