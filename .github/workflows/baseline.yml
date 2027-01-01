@@ -26,32 +26,49 @@ jobs:
       - name: Fetch JieLi toolchain
         working-directory: upstream
         run: sh tools/get_toolchain.sh
-      - name: Fetch SDK
-        run: git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+      - name: Fetch only the three SDK package inputs (temporary, hash-verified)
+        env:
+          SDK_ROOT: ${{ runner.temp }}/ac79-sdk
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/amitv87/fw-AC79_AIoT_SDK/AC79NN_SDK_V1.2.1_2023-12-13/cpu/wl82/tools"
+          mkdir -p "$SDK_ROOT/cpu/wl82/tools/cfg"
+          curl -fL --retry 3 "$base/uboot.boot" -o "$SDK_ROOT/cpu/wl82/tools/uboot.boot"
+          curl -fL --retry 3 "$base/cfg_tool.bin" -o "$SDK_ROOT/cpu/wl82/tools/cfg_tool.bin"
+          curl -fL --retry 3 "$base/cfg/eq_cfg_hw.bin" -o "$SDK_ROOT/cpu/wl82/tools/cfg/eq_cfg_hw.bin"
+          cd "$SDK_ROOT/cpu/wl82/tools"
+          echo "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4  uboot.boot" | sha256sum -c -
+          echo "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b  cfg_tool.bin" | sha256sum -c -
+          echo "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d  cfg/eq_cfg_hw.bin" | sha256sum -c -
       - name: Compile pinned FMini-1 v2.6.8 SMK37 baseline (diagnostic only)
         working-directory: upstream
+        env:
+          JIELI_TOOLCHAIN: ${{ runner.temp }}/jieli/toolchain
+          AC79_SDK: ${{ runner.temp }}/ac79-sdk
         run: |
-          export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
-          export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
+          set -o pipefail
           BOARD=smk37 ./build.sh 2>&1 | tee ../build-v2.6.8.log
-          find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
+          find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \\;
           test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
       - name: Record non-binary build evidence
         if: always()
         run: |
           mkdir -p evidence
-          if test -d upstream/build; then
-            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -size +0c -exec sha256sum {} \; > evidence/sha256.txt
-            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\n' > evidence/sizes.txt
-          fi
           git -C upstream rev-parse HEAD > evidence/upstream.txt
-          test ! -f build-v2.6.8.log || cp build-v2.6.8.log evidence/build.log
-          git -C "$HOME/fw-AC79_AIoT_SDK" rev-parse HEAD > evidence/sdk.txt
+          if test -f build-v2.6.8.log; then cp build-v2.6.8.log evidence/build.log; fi
+          if test -d upstream/build; then
+            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -exec sha256sum {} \\; > evidence/sha256.txt
+            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\\n' > evidence/sizes.txt
+          fi
+          if test -d "${{ runner.temp }}/ac79-sdk"; then
+            (cd "${{ runner.temp }}/ac79-sdk/cpu/wl82/tools" && sha256sum uboot.boot cfg_tool.bin cfg/eq_cfg_hw.bin) > evidence/sdk-inputs.txt
+          fi
+          if test -d "${{ runner.temp }}/jieli/toolchain"; then find "${{ runner.temp }}/jieli/toolchain" -maxdepth 1 -type d -name 'jieli-linux-toolchains-*' -printf '%f\\n' > evidence/toolchain.txt; fi
       - name: Upload diagnostic metadata only
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: baseline-evidence
           path: evidence/*.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
