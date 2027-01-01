@@ -1,9 +1,10 @@
-name: FMini-1 v2.6.8 SMK37 reproducible baseline
+name: Mini Lead Neon Violet v2.6.8 color-only build
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/baseline.yml'
+      - 'firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch'
 permissions:
   contents: read
 jobs:
@@ -17,6 +18,14 @@ jobs:
           cd upstream
           git checkout --detach 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
           git submodule update --init --recursive
+          git apply --check "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
+          git apply "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
+          git diff --check
+          git diff --stat
+          # The original physical knob renderer must remain byte-identical.
+          git show HEAD:firmware/src/fmini_app.c | sed -n '/static void fa_bake_knob(/,/^}/p' > "$RUNNER_TEMP/knob-before.c"
+          sed -n '/static void fa_bake_knob(/,/^}/p' firmware/src/fmini_app.c > "$RUNNER_TEMP/knob-after.c"
+          cmp "$RUNNER_TEMP/knob-before.c" "$RUNNER_TEMP/knob-after.c"
           git rev-parse HEAD
       - name: Install host dependencies
         run: |
@@ -40,14 +49,15 @@ jobs:
           echo "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4  uboot.boot" | sha256sum -c -
           echo "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b  cfg_tool.bin" | sha256sum -c -
           echo "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d  cfg/eq_cfg_hw.bin" | sha256sum -c -
-      - name: Compile pinned FMini-1 v2.6.8 SMK37 baseline (diagnostic only)
+      - name: Compile Mini Lead Neon Violet v2.6.8 (color-only diagnostic)
         working-directory: upstream
         env:
           JIELI_TOOLCHAIN: ${{ runner.temp }}/jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/ac79-sdk
         run: |
           set -o pipefail
-          BOARD=smk37 ./build.sh 2>&1 | tee ../build-v2.6.8.log
+          BOARD=smk37 ./build.sh 2>&1 | tee ../build-neon-violet-2.6.8.log
+          tests/run_tests.sh 2>&1 | tee ../tests-neon-violet-2.6.8.log
           find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
           test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
       - name: Record non-binary build evidence
@@ -55,7 +65,8 @@ jobs:
         run: |
           mkdir -p evidence
           git -C upstream rev-parse HEAD > evidence/upstream.txt
-          if test -f build-v2.6.8.log; then cp build-v2.6.8.log evidence/build.log; fi
+          if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build.log; fi
+          if test -f tests-neon-violet-2.6.8.log; then cp tests-neon-violet-2.6.8.log evidence/tests.log; fi
           if test -d upstream/build; then
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -exec sha256sum {} \; > evidence/sha256.txt
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\n' > evidence/sizes.txt
