@@ -17,9 +17,9 @@ index 27004eb..neon268 100644
 -#define FA_BOX FA_RGB(0x0F, 0x0E, 0x0D)
 -#define FA_LINE FA_RGB(0x3A, 0x35, 0x30)
 -#define FA_RULE FA_RGB(0x4A, 0x44, 0x3D)
-+ #define FA_BOX FA_RGB(0x08, 0x03, 0x0F)                  /* approved near-black violet */
-+ #define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
-+ #define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
++#define FA_BOX FA_RGB(0x08, 0x03, 0x0F)                  /* approved near-black violet */
++#define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
++#define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
 @@ -67,4 +67,4 @@ static uint16_t fa_mix(uint16_t a, uint16_t b, uint32_t t)   /* a + (b - a) * t / 256 per channel */
      return (uint16_t)(r << 11 | g << 5 | bl);
  }
