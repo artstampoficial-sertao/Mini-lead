@@ -58,7 +58,8 @@ jobs:
           AC79_SDK: ${{ runner.temp }}/ac79-sdk
         run: |
           set -o pipefail
-          BOARD=smk37 ./build.sh 2>&1 | tee ../build-neon-violet-2.6.8.log
+          ./build.sh 2>&1 | tee ../build-fm1-neon-violet-2.6.8.log
+          BOARD=smk37 ./build.sh 2>&1 | tee -a ../build-neon-violet-2.6.8.log
           tests/run_tests.sh 2>&1 | tee ../tests-neon-violet-2.6.8.log
           find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
           test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
