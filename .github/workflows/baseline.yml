@@ -21,6 +21,12 @@ jobs:
           cd upstream
           git checkout --detach 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
           git submodule update --init --recursive
+          # Capture the pinned upstream baseline before applying the visual-only patch.
+          set +e
+          tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
+          baseline_rc=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$baseline_rc" > ../tests-baseline-2.6.8.exit
           git apply --check "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
           git apply "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
           git diff --check
@@ -76,6 +82,8 @@ jobs:
           if test -f build-fm1-neon-violet-2.6.8.log; then cp build-fm1-neon-violet-2.6.8.log evidence/build-fm1.log; fi
           if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build-smk37.log; fi
           if test -f tests-neon-violet-2.6.8.log; then cp tests-neon-violet-2.6.8.log evidence/tests.log; fi
+          if test -f tests-baseline-2.6.8.log; then cp tests-baseline-2.6.8.log evidence/tests-baseline.log; fi
+          if test -f tests-baseline-2.6.8.exit; then cp tests-baseline-2.6.8.exit evidence/tests-baseline.exit; fi
           if test -d upstream/build; then
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -exec sha256sum {} \; > evidence/sha256.txt
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\n' > evidence/sizes.txt
