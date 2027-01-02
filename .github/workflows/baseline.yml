@@ -39,7 +39,7 @@ jobs:
         run: sh tools/get_toolchain.sh "$RUNNER_TEMP/jieli"
       - name: Fetch only the three SDK package inputs (temporary, hash-verified)
         env:
-          SDK_ROOT: ${{ runner.temp }}/ac79-sdk
+          SDK_ROOT: /home/runner/fw-AC79_AIoT_SDK
         run: |
           set -euo pipefail
           base="https://raw.githubusercontent.com/amitv87/fw-AC79_AIoT_SDK/AC79NN_SDK_V1.2.1_2023-12-13/cpu/wl82/tools"
@@ -55,7 +55,7 @@ jobs:
         working-directory: upstream
         env:
           JIELI_TOOLCHAIN: ${{ runner.temp }}/jieli/toolchain
-          AC79_SDK: ${{ runner.temp }}/ac79-sdk
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
         run: |
           set -euo pipefail
           ./build.sh 2>&1 | tee ../build-fm1-neon-violet-2.6.8.log
@@ -80,8 +80,8 @@ jobs:
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -exec sha256sum {} \; > evidence/sha256.txt
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\n' > evidence/sizes.txt
           fi
-          if test -d "${{ runner.temp }}/ac79-sdk"; then
-            (cd "${{ runner.temp }}/ac79-sdk/cpu/wl82/tools" && sha256sum uboot.boot cfg_tool.bin cfg/eq_cfg_hw.bin) > evidence/sdk-inputs.txt
+          if test -d "/home/runner/fw-AC79_AIoT_SDK"; then
+            (cd "/home/runner/fw-AC79_AIoT_SDK/cpu/wl82/tools" && sha256sum uboot.boot cfg_tool.bin cfg/eq_cfg_hw.bin) > evidence/sdk-inputs.txt
           fi
           if test -d "${{ runner.temp }}/jieli"; then
             find "${{ runner.temp }}/jieli" -type d -name 'jieli-linux-toolchains-*' -printf '%f\n' > evidence/toolchain.txt
