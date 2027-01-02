@@ -57,6 +57,30 @@ jobs:
           echo "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4  uboot.boot" | sha256sum -c -
           echo "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b  cfg_tool.bin" | sha256sum -c -
           echo "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d  cfg/eq_cfg_hw.bin" | sha256sum -c -
+      - name: Build and test pristine FMini-1 2.6.8 baseline
+        working-directory: upstream
+        env:
+          JIELI_TOOLCHAIN: ${{ runner.temp }}/jieli/toolchain
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+        run: |
+          set -euo pipefail
+          ./build.sh 2>&1 | tee ../build-fm1-baseline-2.6.8.log
+          tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
+          printf '0\\n' > ../tests-baseline-2.6.8.exit
+          cp build/fmini-1-fm1-2.6.8.fwsc ../baseline-fm1-2.6.8.fwsc
+          cp build/fmini-1-smk37-2.6.8.fwsc ../baseline-smk37-2.6.8.fwsc
+      - name: Apply visual-only patch and verify knob renderer unchanged
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          git apply --check "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
+          git apply "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
+          git diff --check
+          git diff --stat
+          git show HEAD:firmware/src/fmini_app.c | sed -n '/static void fa_bake_knob(/,/^}/p' > "$RUNNER_TEMP/knob-before.c"
+          sed -n '/static void fa_bake_knob(/,/^}/p' firmware/src/fmini_app.c > "$RUNNER_TEMP/knob-after.c"
+          cmp "$RUNNER_TEMP/knob-before.c" "$RUNNER_TEMP/knob-after.c"
+          git rev-parse HEAD
       - name: Compile Mini Lead Neon Violet v2.6.8 (color-only diagnostic)
         working-directory: upstream
         env:
@@ -79,6 +103,7 @@ jobs:
         run: |
           mkdir -p evidence
           if test -d upstream/.git; then git -C upstream rev-parse HEAD > evidence/upstream.txt; fi
+          if test -f build-fm1-baseline-2.6.8.log; then cp build-fm1-baseline-2.6.8.log evidence/build-fm1-baseline.log; fi
           if test -f build-fm1-neon-violet-2.6.8.log; then cp build-fm1-neon-violet-2.6.8.log evidence/build-fm1.log; fi
           if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build-smk37.log; fi
           if test -f tests-neon-violet-2.6.8.log; then cp tests-neon-violet-2.6.8.log evidence/tests.log; fi
