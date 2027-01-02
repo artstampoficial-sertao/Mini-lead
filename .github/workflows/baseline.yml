@@ -54,6 +54,7 @@ jobs:
           cp build/fmini-1-fm1-2.6.8.fwsc ../baseline-fm1-2.6.8.fwsc
           BOARD=smk37 ./build.sh 2>&1 | tee ../build-smk37-baseline-2.6.8.log
           cp build/fmini-1-smk37-2.6.8.fwsc ../baseline-smk37-2.6.8.fwsc
+          sha256sum ../baseline-fm1-2.6.8.fwsc ../baseline-smk37-2.6.8.fwsc > ../baseline-sha256.txt
           tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
           printf '%s\n' 0 > ../tests-baseline-2.6.8.exit
       - name: Apply visual-only patch and verify knob renderer unchanged
@@ -85,6 +86,71 @@ jobs:
         run: |
           set -o pipefail
           tests/run_tests.sh 2>&1 | tee ../tests-neon-violet-2.6.8.log
+          grep -B1 'KNOWN FAIL' ../tests-baseline-2.6.8.log | sed -E 's/^[0-9TZ:.-]+ //' | grep -v '^--
+        if: always()
+        run: |
+          mkdir -p evidence
+          if test -d upstream/.git; then git -C upstream rev-parse HEAD > evidence/upstream.txt; fi
+          if test -f build-fm1-baseline-2.6.8.log; then cp build-fm1-baseline-2.6.8.log evidence/build-fm1-baseline.log; fi
+          if test -f build-fm1-neon-violet-2.6.8.log; then cp build-fm1-neon-violet-2.6.8.log evidence/build-fm1.log; fi
+          if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build-smk37.log; fi
+          if test -f tests-neon-violet-2.6.8.log; then cp tests-neon-violet-2.6.8.log evidence/tests.log; fi
+          if test -f tests-baseline-2.6.8.log; then cp tests-baseline-2.6.8.log evidence/tests-baseline.log; fi
+          if test -f tests-baseline-2.6.8.exit; then cp tests-baseline-2.6.8.exit evidence/tests-baseline.exit; fi
+          if test -f baseline-sha256.txt; then cp baseline-sha256.txt evidence/baseline-sha256.txt; fi
+          if test -f known-baseline.txt; then cp known-baseline.txt evidence/known-baseline.txt; fi
+          if test -f known-neon-violet.txt; then cp known-neon-violet.txt evidence/known-neon-violet.txt; fi
+          if test -d upstream/build; then
+            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -exec sha256sum {} \; > evidence/sha256.txt
+            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\n' > evidence/sizes.txt
+          fi
+          if test -d "/home/runner/fw-AC79_AIoT_SDK"; then
+            (cd "/home/runner/fw-AC79_AIoT_SDK/cpu/wl82/tools" && sha256sum uboot.boot cfg_tool.bin cfg/eq_cfg_hw.bin) > evidence/sdk-inputs.txt
+          fi
+          if test -d "${{ runner.temp }}/jieli"; then
+            find "${{ runner.temp }}/jieli" -type d -name 'jieli-linux-toolchains-*' -printf '%f\n' > evidence/toolchain.txt
+          fi
+      - name: Upload diagnostic metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-evidence
+          path: evidence/*
+          if-no-files-found: warn
+          retention-days: 14
+ > ../known-baseline.txt
+          grep -B1 'KNOWN FAIL' ../tests-neon-violet-2.6.8.log | sed -E 's/^[0-9TZ:.-]+ //' | grep -v '^--
+        if: always()
+        run: |
+          mkdir -p evidence
+          if test -d upstream/.git; then git -C upstream rev-parse HEAD > evidence/upstream.txt; fi
+          if test -f build-fm1-baseline-2.6.8.log; then cp build-fm1-baseline-2.6.8.log evidence/build-fm1-baseline.log; fi
+          if test -f build-fm1-neon-violet-2.6.8.log; then cp build-fm1-neon-violet-2.6.8.log evidence/build-fm1.log; fi
+          if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build-smk37.log; fi
+          if test -f tests-neon-violet-2.6.8.log; then cp tests-neon-violet-2.6.8.log evidence/tests.log; fi
+          if test -f tests-baseline-2.6.8.log; then cp tests-baseline-2.6.8.log evidence/tests-baseline.log; fi
+          if test -f tests-baseline-2.6.8.exit; then cp tests-baseline-2.6.8.exit evidence/tests-baseline.exit; fi
+          if test -d upstream/build; then
+            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -exec sha256sum {} \; > evidence/sha256.txt
+            find upstream/build -maxdepth 1 -name '*.fwsc' -type f -printf '%f %s bytes\n' > evidence/sizes.txt
+          fi
+          if test -d "/home/runner/fw-AC79_AIoT_SDK"; then
+            (cd "/home/runner/fw-AC79_AIoT_SDK/cpu/wl82/tools" && sha256sum uboot.boot cfg_tool.bin cfg/eq_cfg_hw.bin) > evidence/sdk-inputs.txt
+          fi
+          if test -d "${{ runner.temp }}/jieli"; then
+            find "${{ runner.temp }}/jieli" -type d -name 'jieli-linux-toolchains-*' -printf '%f\n' > evidence/toolchain.txt
+          fi
+      - name: Upload diagnostic metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-evidence
+          path: evidence/*
+          if-no-files-found: warn
+          retention-days: 14
+ > ../known-neon-violet.txt
+          diff -u ../known-baseline.txt ../known-neon-violet.txt
+          echo 'BASELINE_AND_NEON_KNOWN_FAILURES_IDENTICAL'
       - name: Record non-binary build evidence
         if: always()
         run: |
