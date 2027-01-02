@@ -56,8 +56,11 @@ jobs:
           BOARD=smk37 ./build.sh 2>&1 | tee ../build-smk37-baseline-2.6.8.log
           cp build/fmini-1-smk37-2.6.8.fwsc ../baseline-smk37-2.6.8.fwsc
           sha256sum ../baseline-fm1-2.6.8.fwsc ../baseline-smk37-2.6.8.fwsc > ../baseline-sha256.txt
+          set +e
           tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
-          printf '%s\n' 0 > ../tests-baseline-2.6.8.exit
+          test_status=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$test_status" > ../tests-baseline-2.6.8.exit
       - name: Apply visual-only patch and verify knob renderer unchanged
         working-directory: upstream
         run: |
@@ -82,15 +85,26 @@ jobs:
           test -s build/fmini-1-fm1-2.6.8.fwsc
           test -s build/fmini-1-smk37-2.6.8.fwsc
           sha256sum build/fmini-1-fm1-2.6.8.fwsc build/fmini-1-smk37-2.6.8.fwsc
-      - name: Run upstream host regression suite (reported separately from compilation)
+      - name: Compare complete baseline and patched host regression failures
         working-directory: upstream
         run: |
-          set -o pipefail
+          set -euo pipefail
+          set +e
           tests/run_tests.sh 2>&1 | tee ../tests-neon-violet-2.6.8.log
-          grep -B1 'KNOWN FAIL' ../tests-baseline-2.6.8.log | sed -E 's/^[0-9TZ:.-]+ //' | grep -v '^--$' > ../known-baseline.txt
-          grep -B1 'KNOWN FAIL' ../tests-neon-violet-2.6.8.log | sed -E 's/^[0-9TZ:.-]+ //' | grep -v '^--$' > ../known-neon-violet.txt
-          diff -u ../known-baseline.txt ../known-neon-violet.txt
-          echo 'BASELINE_AND_NEON_KNOWN_FAILURES_IDENTICAL'
+          patched_status=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$patched_status" > ../tests-neon-violet-2.6.8.exit
+          grep -E 'FAIL|TEST FAILED|HOST TESTS FAILED' ../tests-baseline-2.6.8.log | sed -E 's/^[0-9TZ:.-]+ //' | LC_ALL=C sort > ../failures-baseline.txt || true
+          grep -E 'FAIL|TEST FAILED|HOST TESTS FAILED' ../tests-neon-violet-2.6.8.log | sed -E 's/^[0-9TZ:.-]+ //' | LC_ALL=C sort > ../failures-neon-violet.txt || true
+          baseline_status="$(cat ../tests-baseline-2.6.8.exit)"
+          if [ "$baseline_status" -eq 0 ]; then
+            test "$patched_status" -eq 0
+          elif [ "$patched_status" -eq 0 ]; then
+            echo 'PATCHED_SUITE_PASSES_WHERE_BASELINE_HAS_KNOWN_FAILURES'
+          else
+            diff -u ../failures-baseline.txt ../failures-neon-violet.txt
+            echo 'NO_NEW_HOST_REGRESSION_FAILURES'
+          fi
       - name: Run FMini-1 editor integration in headless Chromium
         working-directory: upstream
         run: |
@@ -108,6 +122,9 @@ jobs:
           if test -f tests-baseline-2.6.8.log; then cp tests-baseline-2.6.8.log evidence/tests-baseline.log; fi
           if test -f editor-fmini-2.6.8.log; then cp editor-fmini-2.6.8.log evidence/editor-fmini.log; fi
           if test -f tests-baseline-2.6.8.exit; then cp tests-baseline-2.6.8.exit evidence/tests-baseline.exit; fi
+          if test -f tests-neon-violet-2.6.8.exit; then cp tests-neon-violet-2.6.8.exit evidence/tests-neon-violet.exit; fi
+          if test -f failures-baseline.txt; then cp failures-baseline.txt evidence/failures-baseline.txt; fi
+          if test -f failures-neon-violet.txt; then cp failures-neon-violet.txt evidence/failures-neon-violet.txt; fi
           if test -f baseline-sha256.txt; then cp baseline-sha256.txt evidence/baseline-sha256.txt; fi
           if test -f known-baseline.txt; then cp known-baseline.txt evidence/known-baseline.txt; fi
           if test -f known-neon-violet.txt; then cp known-neon-violet.txt evidence/known-neon-violet.txt; fi
