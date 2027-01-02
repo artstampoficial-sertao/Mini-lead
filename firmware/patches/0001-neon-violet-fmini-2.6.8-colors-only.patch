@@ -1,5 +1,4 @@
 diff --git a/firmware/src/fmini_app.c b/firmware/src/fmini_app.c
-index 27004eb..neon268 100644
 --- a/firmware/src/fmini_app.c
 +++ b/firmware/src/fmini_app.c
 @@ -19,11 +19,11 @@
