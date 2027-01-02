@@ -24,4 +24,4 @@ diff --git a/firmware/src/fmini_app.c b/firmware/src/fmini_app.c
  {
 -    return fa_mix(FA_RGB(0x24, 0x21, 0x1E), FA_RGB(0x14, 0x12, 0x11), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
 +    return fa_mix(FA_RGB(0x14, 0x0A, 0x24), FA_RGB(0x08, 0x03, 0x0F), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
-}
+ }
