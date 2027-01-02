@@ -1,9 +1,7 @@
 diff --git a/firmware/src/fmini_app.c b/firmware/src/fmini_app.c
 --- a/firmware/src/fmini_app.c
 +++ b/firmware/src/fmini_app.c
-@@ -19,11 +19,11 @@
-  * Included by felucca.c before main.c. */
- #if FELUCCA_FMINI_ONLY
+@@ -21,10 +21,10 @@
  #define FA_RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 -#define FA_OR FA_RGB(0xE0, 0x75, 0x2B)                   /* orange: values, curves, the active tab */
 -#define FA_CR FA_RGB(0xEC, 0xE4, 0xD0)                   /* cream: labels */
@@ -19,9 +17,11 @@ diff --git a/firmware/src/fmini_app.c b/firmware/src/fmini_app.c
 +#define FA_BOX FA_RGB(0x08, 0x03, 0x0F)                  /* approved near-black violet */
 +#define FA_LINE FA_RGB(0x3B, 0x2A, 0x5C)
 +#define FA_RULE FA_RGB(0x4A, 0x35, 0x70)
-@@ -69,4 +69,4 @@
+ #define FA_NPAGE 7u
+@@ -69,5 +69,5 @@
  static uint16_t fa_bg(int32_t y)                         /* the panel's vertical gradient #24211e -> #141211 */
  {
 -    return fa_mix(FA_RGB(0x24, 0x21, 0x1E), FA_RGB(0x14, 0x12, 0x11), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
 +    return fa_mix(FA_RGB(0x14, 0x0A, 0x24), FA_RGB(0x08, 0x03, 0x0F), (uint32_t)clamp(y, 0, 239) * 256u / 240u);
  }
+ static const uint16_t FA_SILVER[5] = {FA_RGB(0xF4, 0xF4, 0xF2), FA_RGB(0x8D, 0x8D, 0x8B), FA_RGB(0xE2, 0xE2, 0xDF),
