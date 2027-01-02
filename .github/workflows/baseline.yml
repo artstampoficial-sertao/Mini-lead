@@ -55,7 +55,7 @@ jobs:
           BOARD=smk37 ./build.sh 2>&1 | tee ../build-smk37-baseline-2.6.8.log
           cp build/fmini-1-smk37-2.6.8.fwsc ../baseline-smk37-2.6.8.fwsc
           tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
-          printf '%s\\n' 0 > ../tests-baseline-2.6.8.exit
+          printf '%s\n' 0 > ../tests-baseline-2.6.8.exit
       - name: Apply visual-only patch and verify knob renderer unchanged
         working-directory: upstream
         run: |
