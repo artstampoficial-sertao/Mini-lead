@@ -65,7 +65,6 @@ jobs:
           sha256sum build/fmini-1-fm1-2.6.8.fwsc build/fmini-1-smk37-2.6.8.fwsc
       - name: Run upstream host regression suite (reported separately from compilation)
         working-directory: upstream
-        continue-on-error: true
         run: |
           set -o pipefail
           tests/run_tests.sh 2>&1 | tee ../tests-neon-violet-2.6.8.log
