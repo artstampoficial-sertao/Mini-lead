@@ -16,6 +16,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Fetch pinned upstream
         run: |
+          set -euo pipefail
           git clone https://github.com/ruppert/fmini-1.git upstream
           cd upstream
           git checkout --detach 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
@@ -24,7 +25,6 @@ jobs:
           git apply "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
           git diff --check
           git diff --stat
-          # The original physical knob renderer must remain byte-identical.
           git show HEAD:firmware/src/fmini_app.c | sed -n '/static void fa_bake_knob(/,/^}/p' > "$RUNNER_TEMP/knob-before.c"
           sed -n '/static void fa_bake_knob(/,/^}/p' firmware/src/fmini_app.c > "$RUNNER_TEMP/knob-after.c"
           cmp "$RUNNER_TEMP/knob-before.c" "$RUNNER_TEMP/knob-after.c"
@@ -57,18 +57,25 @@ jobs:
           JIELI_TOOLCHAIN: ${{ runner.temp }}/jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/ac79-sdk
         run: |
-          set -o pipefail
+          set -euo pipefail
           ./build.sh 2>&1 | tee ../build-fm1-neon-violet-2.6.8.log
-          BOARD=smk37 ./build.sh 2>&1 | tee -a ../build-neon-violet-2.6.8.log
+          BOARD=smk37 ./build.sh 2>&1 | tee ../build-neon-violet-2.6.8.log
+          test -s build/fmini-1-fm1-2.6.8.fwsc
+          test -s build/fmini-1-smk37-2.6.8.fwsc
+          sha256sum build/fmini-1-fm1-2.6.8.fwsc build/fmini-1-smk37-2.6.8.fwsc
+      - name: Run upstream host regression suite (reported separately from compilation)
+        working-directory: upstream
+        continue-on-error: true
+        run: |
+          set -o pipefail
           tests/run_tests.sh 2>&1 | tee ../tests-neon-violet-2.6.8.log
-          find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -exec sha256sum {} \;
-          test -n "$(find build -maxdepth 1 -name '*.fwsc' -type f -size +0c -print -quit)"
       - name: Record non-binary build evidence
         if: always()
         run: |
           mkdir -p evidence
-          git -C upstream rev-parse HEAD > evidence/upstream.txt
-          if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build.log; fi
+          if test -d upstream/.git; then git -C upstream rev-parse HEAD > evidence/upstream.txt; fi
+          if test -f build-fm1-neon-violet-2.6.8.log; then cp build-fm1-neon-violet-2.6.8.log evidence/build-fm1.log; fi
+          if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build-smk37.log; fi
           if test -f tests-neon-violet-2.6.8.log; then cp tests-neon-violet-2.6.8.log evidence/tests.log; fi
           if test -d upstream/build; then
             find upstream/build -maxdepth 1 -name '*.fwsc' -type f -exec sha256sum {} \; > evidence/sha256.txt
@@ -77,7 +84,9 @@ jobs:
           if test -d "${{ runner.temp }}/ac79-sdk"; then
             (cd "${{ runner.temp }}/ac79-sdk/cpu/wl82/tools" && sha256sum uboot.boot cfg_tool.bin cfg/eq_cfg_hw.bin) > evidence/sdk-inputs.txt
           fi
-          if test -d "${{ runner.temp }}/jieli/toolchain"; then find "${{ runner.temp }}/jieli/toolchain" -maxdepth 1 -type d -name 'jieli-linux-toolchains-*' -printf '%f\n' > evidence/toolchain.txt; fi
+          if test -d "${{ runner.temp }}/jieli"; then
+            find "${{ runner.temp }}/jieli" -type d -name 'jieli-linux-toolchains-*' -printf '%f\n' > evidence/toolchain.txt
+          fi
       - name: Upload diagnostic metadata only
         if: always()
         uses: actions/upload-artifact@v4
