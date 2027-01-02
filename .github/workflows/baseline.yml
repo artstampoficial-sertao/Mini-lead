@@ -91,6 +91,11 @@ jobs:
           grep -B1 'KNOWN FAIL' ../tests-neon-violet-2.6.8.log | sed -E 's/^[0-9TZ:.-]+ //' | grep -v '^--$' > ../known-neon-violet.txt
           diff -u ../known-baseline.txt ../known-neon-violet.txt
           echo 'BASELINE_AND_NEON_KNOWN_FAILURES_IDENTICAL'
+      - name: Run FMini-1 editor integration in headless Chromium
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          python3 web/test_editor_fmini.py 2>&1 | tee ../editor-fmini-2.6.8.log
       - name: Record non-binary build evidence
         if: always()
         run: |
@@ -101,6 +106,7 @@ jobs:
           if test -f build-neon-violet-2.6.8.log; then cp build-neon-violet-2.6.8.log evidence/build-smk37.log; fi
           if test -f tests-neon-violet-2.6.8.log; then cp tests-neon-violet-2.6.8.log evidence/tests.log; fi
           if test -f tests-baseline-2.6.8.log; then cp tests-baseline-2.6.8.log evidence/tests-baseline.log; fi
+          if test -f editor-fmini-2.6.8.log; then cp editor-fmini-2.6.8.log evidence/editor-fmini.log; fi
           if test -f tests-baseline-2.6.8.exit; then cp tests-baseline-2.6.8.exit evidence/tests-baseline.exit; fi
           if test -f baseline-sha256.txt; then cp baseline-sha256.txt evidence/baseline-sha256.txt; fi
           if test -f known-baseline.txt; then cp known-baseline.txt evidence/known-baseline.txt; fi
