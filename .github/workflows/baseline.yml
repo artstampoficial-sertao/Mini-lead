@@ -21,20 +21,6 @@ jobs:
           cd upstream
           git checkout --detach 193f47f39cccb9e6f3b45ba98399faa5031bc9a3
           git submodule update --init --recursive
-          # Capture the pinned upstream baseline before applying the visual-only patch.
-          set +e
-          tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
-          baseline_rc=${PIPESTATUS[0]}
-          set -e
-          printf '%s\n' "$baseline_rc" > ../tests-baseline-2.6.8.exit
-          git apply --check "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
-          git apply "$GITHUB_WORKSPACE/firmware/patches/0001-neon-violet-fmini-2.6.8-colors-only.patch"
-          git diff --check
-          git diff --stat
-          git show HEAD:firmware/src/fmini_app.c | sed -n '/static void fa_bake_knob(/,/^}/p' > "$RUNNER_TEMP/knob-before.c"
-          sed -n '/static void fa_bake_knob(/,/^}/p' firmware/src/fmini_app.c > "$RUNNER_TEMP/knob-after.c"
-          cmp "$RUNNER_TEMP/knob-before.c" "$RUNNER_TEMP/knob-after.c"
-          git rev-parse HEAD
       - name: Install host dependencies
         run: |
           sudo apt-get update
@@ -65,10 +51,11 @@ jobs:
         run: |
           set -euo pipefail
           ./build.sh 2>&1 | tee ../build-fm1-baseline-2.6.8.log
-          tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
-          printf '0\\n' > ../tests-baseline-2.6.8.exit
           cp build/fmini-1-fm1-2.6.8.fwsc ../baseline-fm1-2.6.8.fwsc
+          BOARD=smk37 ./build.sh 2>&1 | tee ../build-smk37-baseline-2.6.8.log
           cp build/fmini-1-smk37-2.6.8.fwsc ../baseline-smk37-2.6.8.fwsc
+          tests/run_tests.sh 2>&1 | tee ../tests-baseline-2.6.8.log
+          printf '%s\\n' 0 > ../tests-baseline-2.6.8.exit
       - name: Apply visual-only patch and verify knob renderer unchanged
         working-directory: upstream
         run: |
